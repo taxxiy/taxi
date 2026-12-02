@@ -332,6 +332,14 @@ const el=(tag,cls,txt)=>{const n=document.createElement(tag);if(cls)n.className=
 const initials=n=>String(n||"?").trim().split(/\s+/).slice(0,2).map(x=>x[0]||"").join("").toUpperCase();
 const tel=p=>{const x=String(p||"").replace(/[^\d+]/g,"");return x.length>=7?"tel:"+x:""};
 const photo=u=>{try{const x=new URL(u);return x.protocol==="https:"?x.href:""}catch(_){return ""}};
+function copyPhoneFallback(value){
+ const field=document.createElement("textarea");
+ field.value=value;field.setAttribute("readonly","");
+ field.style.position="fixed";field.style.opacity="0";field.style.pointerEvents="none";
+ document.body.append(field);field.select();
+ try{document.execCommand("copy")}catch(_){}
+ field.remove();
+}
 function card(d){
  const n=$("#tplCard").content.firstElementChild.cloneNode(true),slot=n.querySelector(".avatar-slot"),p=photo(d.photo_url);
  if(p){const im=el("img","avatar");im.src=p;im.alt="Фото: "+d.name;im.loading="lazy";im.onerror=()=>im.replaceWith(el("div","avatar initials",initials(d.name)));slot.replaceWith(im)}
@@ -345,7 +353,18 @@ function card(d){
  const desc=n.querySelector(".descr"),more=n.querySelector(".more");
  if(d.description){desc.textContent=d.description;if(d.description.length>140||d.description.split("\n").length>3){more.hidden=false;more.onclick=()=>{const c=desc.classList.toggle("clamped");more.textContent=c?"Показать полностью":"Свернуть"}}else desc.classList.remove("clamped")}else{desc.remove();more.remove()}
  n.querySelector(".phone").textContent=d.phone||"";
- const h=tel(d.phone);n.querySelector(".card-foot").append(h?Object.assign(el("a","call","Позвонить"),{href:h}):el("span","call","Телефон не указан"));
+ const h=tel(d.phone);
+ if(h){
+  const call=Object.assign(el("a","call","Позвонить"),{href:h,title:"Номер скопируется, затем откроется приложение телефона"});
+  call.addEventListener("click",()=>{
+   const number=String(d.phone||"").trim();
+   if(!number)return;
+   if(navigator.clipboard&&window.isSecureContext){
+    navigator.clipboard.writeText(number).catch(()=>copyPhoneFallback(number));
+   }else copyPhoneFallback(number);
+  });
+  n.querySelector(".card-foot").append(call);
+ }else n.querySelector(".card-foot").append(el("span","call","Телефон не указан"));
  return n;
 }
 function render(){
