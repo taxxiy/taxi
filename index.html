@@ -253,6 +253,7 @@
     <div>Askino Taxi — информационный каталог водителей. Сервис не является перевозчиком или диспетчерской службой и не принимает заказы: время, маршрут и стоимость поездки вы обсуждаете с водителем напрямую.</div>
     <nav>
       <a href="privacy.html">Политика обработки персональных данных</a>
+      <span id="publicOnline" aria-live="polite">Активность на сайте: —</span>
       <span id="support"></span>
     </nav>
   </div>
@@ -317,8 +318,11 @@ function render(){
  else{$("#count").textContent="Найдено "+items.length+" "+(items.length===1?"водитель":items.length<5?"водителя":"водителей");const f=document.createDocumentFragment();items.forEach(d=>f.append(card(d)));grid.append(f)}
  grid.setAttribute("aria-busy","false");
 }
+let publicOnlineBoost=0;
+async function loadPublicOnlineBoost(){const {data,error}=await db.from("site_settings").select("online_boost").eq("id",1).single();if(!error)publicOnlineBoost=Math.max(0,Number(data.online_boost)||0)}
 const presence=db.channel("askino-site-presence");
-presence.subscribe(async status=>{if(status==="SUBSCRIBED"){await presence.track({page:"public-site",online_at:new Date().toISOString()})}});
+function updatePublicOnline(){const actual=Object.values(presence.presenceState()).reduce((sum,entries)=>sum+(Array.isArray(entries)?entries.length:0),0);const node=$("#publicOnline");if(node)node.textContent="Активность на сайте: "+(actual+publicOnlineBoost);}
+presence.on("presence",{event:"sync"},updatePublicOnline).on("presence",{event:"join"},updatePublicOnline).on("presence",{event:"leave"},updatePublicOnline).subscribe(async status=>{if(status==="SUBSCRIBED"){await presence.track({page:"public-site",online_at:new Date().toISOString()});await loadPublicOnlineBoost();updatePublicOnline()}});
 async function load(){
  $("#grid").setAttribute("aria-busy","true");$("#count").textContent="Загрузка…";
  const {data,error}=await db.from("drivers").select("id,name,phone,car_model,car_color,plate_number,photo_url,description,service_area,is_active,sort_order,created_at").eq("is_active",true).order("sort_order").order("created_at",{ascending:false});
