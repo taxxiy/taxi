@@ -78,6 +78,11 @@
 
   /* герой */
   .hero { background: var(--graphite); color: #fff; padding: 20px 0 84px; }
+  .hero .wrap { position: relative; min-height: 112px; }
+  .hero-online { position: absolute; right: 16px; top: 8px; min-width: 220px; padding: 18px 22px; border: 1px solid rgba(255,255,255,.16); border-radius: 18px; background: rgba(255,255,255,.055); display: flex; align-items: center; gap: 12px; box-shadow: 0 8px 26px rgba(0,0,0,.12); }
+  .hero-online .live-dot { width: 11px; height: 11px; flex: none; border-radius: 50%; background: #35d477; box-shadow: 0 0 0 5px rgba(53,212,119,.14); }
+  .hero-online span { color: #f2f4f5; font-size: 17px; font-weight: 750; }
+  @media (max-width: 720px) { .hero .wrap { min-height: 0; } .hero-online { position: static; width: fit-content; min-width: 0; margin-top: 18px; padding: 11px 15px; } .hero-online span { font-size: 15px; } }
   .hero h1 { margin: 0 0 8px; font-size: clamp(30px, 6vw, 48px); line-height: 1.1; letter-spacing: -1px; }
   .hero h1 span { color: var(--lime); }
   .hero p { margin: 0; color: #c4cad0; max-width: 620px; font-size: 17px; }
@@ -211,6 +216,7 @@
   <div class="wrap">
     <h1>Такси в <span>Аскино</span></h1>
     <p>Выберите водителя и позвоните ему напрямую — без диспетчеров, приложений и регистрации.</p>
+    <div class="hero-online" id="liveOnline" aria-live="polite"><i class="live-dot"></i><span>Сейчас на сайте: —</span></div>
   </div>
 </section>
 
@@ -231,7 +237,7 @@
 
   <div class="meta-line">
     <span id="count" aria-live="polite">Загрузка…</span>
-    <span class="live-online" id="liveOnline" aria-live="polite"><i class="live-dot"></i><span>Сейчас на сайте: —</span></span><span class="meta-hint">Свободные водители показаны первыми</span>
+    <span class="meta-hint">Свободные водители показаны первыми</span>
   </div>
 
   <section class="grid" id="grid" aria-label="Водители" aria-busy="true">
