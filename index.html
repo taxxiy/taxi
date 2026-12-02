@@ -236,6 +236,11 @@
     </div>
   </form>
 
+  <section class="driver-cta" id="driverCta">
+    <div><h2>Вы таксист?</h2><p id="ctaText">Создайте аккаунт и разместите объявление в каталоге Askino Taxi.</p></div>
+    <button class="call" id="openTaxiAuth" type="button">Я таксист</button>
+  </section>
+
   <div class="meta-line">
     <span id="count" aria-live="polite">Загрузка…</span>
     <span class="meta-hint">Свободные водители показаны первыми</span>
@@ -245,10 +250,6 @@
     <div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div>
   </section>
 
-  <section class="driver-cta" id="driverCta">
-    <div><h2>Вы таксист?</h2><p id="ctaText">Создайте аккаунт и разместите объявление в каталоге Askino Taxi.</p></div>
-    <button class="call" id="openTaxiAuth" type="button">Я таксист</button>
-  </section>
   <section class="panel" id="driverDashboard" hidden style="margin:0 0 28px;padding:22px;border:1px solid var(--border);border-radius:18px;background:var(--surface)">
     <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><div><h2 style="margin:0 0 4px">Кабинет таксиста</h2><p class="muted" id="driverWelcome" style="margin:0">Ваше объявление публикуется автоматически.</p></div><button class="btn" id="taxiLogout" type="button">Выйти</button></div>
     <form id="taxiListingForm" class="grid" style="margin-top:16px" onsubmit="return false">
