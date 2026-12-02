@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ru" data-theme="light">
+<html lang="ru" data-theme="dark">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -13,7 +13,7 @@
   (function () {
     try {
       var t = localStorage.getItem("askino-theme");
-      if (!t) t = window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+      if (!t) t = "dark";
       document.documentElement.setAttribute("data-theme", t);
     } catch (e) {}
   })();
@@ -109,7 +109,7 @@
   [data-theme="dark"] .seg button[aria-pressed="true"] { background: var(--lime); color: var(--lime-ink); }
 
   @media (max-width: 720px) { .meta-hint { display: none; } }
-  .meta-line { display: flex; justify-content: space-between; align-items: center; margin: 18px 2px 12px; color: var(--muted); font-size: 14px; gap: 12px; flex-wrap: wrap; }
+  .live-online { display: inline-flex; align-items: center; gap: 8px; padding: 7px 12px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); color: var(--text); font-weight: 700; white-space: nowrap; }\n  .live-online .live-dot { width: 9px; height: 9px; border-radius: 50%; background: #35c96f; box-shadow: 0 0 0 4px rgba(53,201,111,.13); }\n  .meta-line { display: flex; justify-content: space-between; align-items: center; margin: 18px 2px 12px; color: var(--muted); font-size: 14px; gap: 12px; flex-wrap: wrap; }
 
   /* карточки */
   .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; padding-bottom: 32px; }
@@ -232,7 +232,7 @@
 
   <div class="meta-line">
     <span id="count" aria-live="polite">Загрузка…</span>
-    <span class="meta-hint">Свободные водители показаны первыми</span>
+    <span class="live-online" id="liveOnline" aria-live="polite"><i class="live-dot"></i><span>Сейчас на сайте: —</span></span><span class="meta-hint">Свободные водители показаны первыми</span>
   </div>
 
   <section class="grid" id="grid" aria-label="Водители" aria-busy="true">
@@ -321,7 +321,7 @@ function render(){
 let publicOnlineBoost=0;
 async function loadPublicOnlineBoost(){const {data,error}=await db.from("site_settings").select("online_boost").eq("id",1).single();if(!error)publicOnlineBoost=Math.max(0,Number(data.online_boost)||0)}
 const presence=db.channel("askino-site-presence");
-function updatePublicOnline(){const actual=Object.values(presence.presenceState()).reduce((sum,entries)=>sum+(Array.isArray(entries)?entries.length:0),0);const node=$("#publicOnline");if(node)node.textContent="Активность на сайте: "+(actual+publicOnlineBoost);}
+function updatePublicOnline(){const actual=Object.values(presence.presenceState()).reduce((sum,entries)=>sum+(Array.isArray(entries)?entries.length:0),0);const live=$("#liveOnline");if(live)live.querySelector("span").textContent="Сейчас на сайте: "+actual;const node=$("#publicOnline");if(node)node.textContent="Активность на сайте: "+(actual+publicOnlineBoost);}
 presence.on("presence",{event:"sync"},updatePublicOnline).on("presence",{event:"join"},updatePublicOnline).on("presence",{event:"leave"},updatePublicOnline).subscribe(async status=>{if(status==="SUBSCRIBED"){await presence.track({page:"public-site",online_at:new Date().toISOString()});await loadPublicOnlineBoost();updatePublicOnline()}});
 async function load(){
  $("#grid").setAttribute("aria-busy","true");$("#count").textContent="Загрузка…";
