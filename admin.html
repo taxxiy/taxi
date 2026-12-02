@@ -24,7 +24,7 @@
 <section class="panel"><div class="topline"><h2>Список объявлений</h2><button class="btn" id="refresh">Обновить</button></div><div class="toolbar"><input id="filter" type="search" placeholder="Поиск по имени, телефону или автомобилю"></div><div id="list" aria-live="polite">Загрузка...</div></section>
 </main>
 <script type="module">
-import {createClient} from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/+esm";
+import {createClient} from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.95.0/+esm";
 const db=createClient("https://dkpezfzspltlywnarfiv.supabase.co","sb_publishable_ScN9asgxl4kDKEesHcQ8Jg_sn9oNoNo");
 const $=s=>document.querySelector(s), form=$("#driverForm");let rows=[];
 const esc=s=>String(s??"");function reset(){form.reset();form.elements.id.value="";form.elements.sort_order.value="0";$("#formTitle").textContent="Добавить водителя";$("#cancel").hidden=true;$("#formErr").textContent=""}
