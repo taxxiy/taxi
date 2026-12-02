@@ -277,299 +277,59 @@
   </article>
 </template>
 
-<script>
+<script type="module">
+import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/+esm";
 (function () {
-  "use strict";
-
-  var metaBase = document.querySelector('meta[name="askino-api-base"]');
-  var API = ((metaBase && metaBase.content) || "").trim().replace(/\/+$/, "");
-  var standalone = location.protocol === "file:" && !API;
-
-  var state = { q: "", type: "all", loading: false, reqId: 0, lastOk: 0 };
-  var els = {
-    grid: document.getElementById("grid"),
-    count: document.getElementById("count"),
-    q: document.getElementById("q"),
-    searchBox: document.getElementById("searchBox"),
-    clearQ: document.getElementById("clearQ"),
-    seg: document.querySelectorAll(".seg button"),
-    tpl: document.getElementById("tplCard"),
-    themeBtn: document.getElementById("themeBtn"),
-  };
-
-  var ICONS = {
-    route: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="19" r="2"/><circle cx="18" cy="5" r="2"/><path d="M8 19h8.5a3.5 3.5 0 0 0 0-7h-9a3.5 3.5 0 0 1 0-7H16"/></svg>',
-    phone: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z"/></svg>'
-  };
-  var TRIP = { local: ["По Аскино"], intercity: ["Межгород"], both: ["По Аскино", "Межгород"] };
-
-  // ---------- тема ----------
-  els.themeBtn.addEventListener("click", function () {
-    var next = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
-    document.documentElement.setAttribute("data-theme", next);
-    try { localStorage.setItem("askino-theme", next); } catch (e) {}
-  });
-
-  // ---------- состояние в адресной строке ----------
-  function readUrl() {
-    var p = new URLSearchParams(location.search);
-    state.q = (p.get("q") || "").slice(0, 64);
-    var t = p.get("type");
-    state.type = t === "local" || t === "intercity" ? t : "all";
-    els.q.value = state.q;
-    syncControls();
-  }
-  function writeUrl() {
-    var p = new URLSearchParams();
-    if (state.q) p.set("q", state.q);
-    if (state.type !== "all") p.set("type", state.type);
-    var qs = p.toString();
-    history.replaceState(null, "", location.pathname + (qs ? "?" + qs : ""));
-  }
-  function syncControls() {
-    els.seg.forEach(function (b) { b.setAttribute("aria-pressed", String(b.dataset.type === state.type)); });
-    els.searchBox.classList.toggle("has-value", !!els.q.value);
-  }
-
-  // ---------- построение DOM (только textContent — никакого HTML из данных) ----------
-  function el(tag, cls, text) {
-    var n = document.createElement(tag);
-    if (cls) n.className = cls;
-    if (text != null) n.textContent = text;
-    return n;
-  }
-  function iconRow(icon, label, value) {
-    var r = el("div", "row");
-    r.insertAdjacentHTML("afterbegin", ICONS[icon]);
-    var s = el("span");
-    if (label) { var b = el("strong", null, label + " "); s.appendChild(b); }
-    s.appendChild(document.createTextNode(value));
-    r.appendChild(s);
-    return r;
-  }
-  function initials(name) {
-    var parts = String(name || "?").trim().split(/\s+/);
-    return ((parts[0] || "?")[0] + (parts[1] ? parts[1][0] : "")).toUpperCase();
-  }
-  function mediaUrl(u) {
-    if (!u) return null;
-    if (/^https?:\/\//.test(u)) return u;
-    return API + u;
-  }
-  function plateNode(plate) {
-    var m = /^(.*?)\s(\d{2,3})$/.exec(plate);
-    var p = el("span", "plate");
-    p.setAttribute("aria-label", "Госномер " + plate);
-    p.appendChild(el("span", null, m ? m[1] : plate));
-    if (m) p.appendChild(el("span", null, m[2]));
-    return p;
-  }
-
-  function renderCard(item) {
-    var node = els.tpl.content.firstElementChild.cloneNode(true);
-    if (item.availability === "busy") node.classList.add("is-busy");
-
-    var slot = node.querySelector(".avatar-slot");
-    var photo = mediaUrl(item.photo_url);
-    if (photo) {
-      var img = el("img", "avatar");
-      img.src = photo; img.alt = "Фото: " + item.name; img.loading = "lazy"; img.decoding = "async";
-      img.width = 72; img.height = 72;
-      img.addEventListener("error", function () {
-        var ph = el("div", "avatar initials", initials(item.name));
-        ph.setAttribute("aria-hidden", "true");
-        img.replaceWith(ph);
-      });
-      slot.replaceWith(img);
-    } else {
-      var av = el("div", "avatar initials", initials(item.name));
-      av.setAttribute("aria-hidden", "true");
-      slot.replaceWith(av);
-    }
-
-    node.querySelector(".name").textContent = item.name;
-    node.querySelector(".car").textContent = [item.car_make, item.car_model].filter(Boolean).join(" ") + (item.car_color ? ", " + item.car_color : "");
-
-    var badges = node.querySelector(".badges");
-    var st = el("span", "badge " + (item.availability === "busy" ? "busy" : "free"));
-    st.appendChild(el("span", "dot"));
-    st.appendChild(document.createTextNode(item.availability === "busy" ? "Занят" : "Свободен"));
-    badges.appendChild(st);
-    (TRIP[item.trip_type] || []).forEach(function (t) { badges.appendChild(el("span", "badge", t)); });
-    if (item.car_plate) badges.appendChild(plateNode(item.car_plate));
-    if (item.is_demo) badges.appendChild(el("span", "badge demo", "Демо"));
-
-    var rows = node.querySelector(".rows");
-    if (item.directions && item.trip_type !== "local") rows.appendChild(iconRow("route", "Направления:", item.directions));
-    if (!rows.childNodes.length) rows.remove();
-
-    var d = node.querySelector(".descr");
-    var more = node.querySelector(".more");
-    if (item.description) {
-      d.textContent = item.description;
-      if (item.description.length > 140 || item.description.split("\n").length > 3) {
-        more.hidden = false;
-        more.addEventListener("click", function () {
-          var c = d.classList.toggle("clamped");
-          more.textContent = c ? "Показать полностью" : "Свернуть";
-        });
-      } else {
-        d.classList.remove("clamped");
-      }
-    } else {
-      d.remove(); more.remove();
-    }
-
-    var foot = node.querySelector(".card-foot");
-    node.querySelector(".phone").textContent = item.phone;
-    var btn;
-    if (item.phone_href) {
-      btn = el("a", "call" + (item.availability === "busy" ? " secondary" : ""));
-      btn.href = item.phone_href;
-      btn.setAttribute("aria-label", "Позвонить: " + item.name + ", " + item.phone);
-      btn.insertAdjacentHTML("afterbegin", ICONS.phone);
-      btn.appendChild(document.createTextNode("Позвонить"));
-    } else {
-      btn = el("span", "call", "Демо-объявление: звонок недоступен");
-      btn.setAttribute("aria-disabled", "true");
-      btn.title = "Номер в демо-данных вымышленный";
-    }
-    foot.appendChild(btn);
-    return node;
-  }
-
-  function plural(n, one, few, many) {
-    var m10 = n % 10, m100 = n % 100;
-    if (m10 === 1 && m100 !== 11) return one;
-    if (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) return few;
-    return many;
-  }
-
-  function stateBox(title, text, action) {
-    var box = el("div", "state");
-    box.setAttribute("role", "status");
-    box.appendChild(el("h2", null, title));
-    box.appendChild(el("p", null, text));
-    if (action) {
-      var b = el("button", "call", action.label);
-      b.type = "button";
-      b.addEventListener("click", action.onClick);
-      box.appendChild(b);
-    }
-    return box;
-  }
-
-  function render(items) {
-    els.grid.textContent = "";
-    if (!items.length) {
-      var filtered = state.q || state.type !== "all";
-      els.count.textContent = filtered ? "Ничего не найдено" : "Пока нет доступных водителей";
-      els.grid.appendChild(
-        filtered
-          ? stateBox("Ничего не найдено", "Попробуйте изменить запрос или выбрать «Все».", {
-              label: "Сбросить фильтры",
-              onClick: function () { state.q = ""; state.type = "all"; els.q.value = ""; syncControls(); writeUrl(); load(); },
-            })
-          : stateBox("Пока нет доступных водителей", "Загляните чуть позже — список обновляется автоматически.", null)
-      );
-      return;
-    }
-    els.count.textContent = "Найдено " + items.length + " " + plural(items.length, "водитель", "водителя", "водителей");
-    var frag = document.createDocumentFragment();
-    items.forEach(function (it) { frag.appendChild(renderCard(it)); });
-    els.grid.appendChild(frag);
-  }
-
-  function showError(err) {
-    els.grid.textContent = "";
-    els.count.textContent = "Ошибка загрузки";
-    var text = err && err.status === 429
-      ? "Слишком много запросов. Подождите минуту и попробуйте снова."
-      : "Не удалось загрузить список водителей. Проверьте подключение к интернету.";
-    els.grid.appendChild(stateBox("Каталог временно недоступен", text, { label: "Повторить", onClick: load }));
-  }
-
-  function showStandalone() {
-    els.grid.textContent = "";
-    els.grid.setAttribute("aria-busy", "false");
-    els.count.textContent = "Сервер не подключён";
-    els.grid.appendChild(stateBox(
-      "Страница открыта как файл, без сервера",
-      "Каталог загружается из базы данных через API. Запустите проект (docker compose up -d, см. README) и откройте сайт по адресу сервера, например http://localhost:8080. Либо укажите адрес API в теге <meta name=\"askino-api-base\">.",
-      null
-    ));
-  }
-
-  // ---------- загрузка ----------
-  function load() {
-    if (standalone) { showStandalone(); return; }
-    var id = ++state.reqId;
-    els.grid.setAttribute("aria-busy", "true");
-    var p = new URLSearchParams();
-    if (state.q) p.set("q", state.q);
-    if (state.type !== "all") p.set("type", state.type);
-    fetch(API + "/api/public/listings" + (p.toString() ? "?" + p : ""), { headers: { Accept: "application/json" }, credentials: "omit" })
-      .then(function (r) {
-        if (!r.ok) { var e = new Error("HTTP " + r.status); e.status = r.status; throw e; }
-        return r.json();
-      })
-      .then(function (data) {
-        if (id !== state.reqId) return;
-        state.lastOk = Date.now();
-        render(Array.isArray(data.items) ? data.items : []);
-      })
-      .catch(function (err) { if (id === state.reqId) showError(err); })
-      .then(function () { if (id === state.reqId) els.grid.setAttribute("aria-busy", "false"); });
-  }
-
-  function loadConfig() {
-    if (standalone) return;
-    fetch(API + "/api/public/config", { credentials: "omit" })
-      .then(function (r) { return r.ok ? r.json() : null; })
-      .then(function (cfg) {
-        if (!cfg) return;
-        if (cfg.bot_url) {
-          document.getElementById("botLink").href = cfg.bot_url;
-          var price = String(cfg.price_rub).replace(".", ",");
-          document.getElementById("ctaText").textContent =
-            "Разместите объявление через Telegram-бота: регистрация по номеру телефона, без паролей. Размещение — " +
-            price + " ₽ за " + cfg.period_days + " " + plural(cfg.period_days, "день", "дня", "дней") + ".";
-          document.getElementById("driverCta").hidden = false;
-        }
-        if (cfg.support_contact) document.getElementById("support").textContent = "Поддержка: " + cfg.support_contact;
-      })
-      .catch(function () {});
-  }
-
-  // ---------- события ----------
-  var debounce;
-  els.q.addEventListener("input", function () {
-    syncControls();
-    clearTimeout(debounce);
-    debounce = setTimeout(function () {
-      var v = els.q.value.trim().slice(0, 64);
-      if (v === state.q) return;
-      state.q = v; writeUrl(); load();
-    }, 300);
-  });
-  els.clearQ.addEventListener("click", function () {
-    els.q.value = ""; state.q = ""; syncControls(); writeUrl(); load(); els.q.focus();
-  });
-  els.seg.forEach(function (b) {
-    b.addEventListener("click", function () {
-      if (state.type === b.dataset.type) return;
-      state.type = b.dataset.type; syncControls(); writeUrl(); load();
-    });
-  });
-  // автообновление статусов «Свободен/Занят», пока вкладка открыта
-  setInterval(function () { if (!document.hidden) load(); }, 60000);
-  document.addEventListener("visibilitychange", function () {
-    if (!document.hidden && Date.now() - state.lastOk > 60000) load();
-  });
-
-  readUrl();
-  load();
-  loadConfig();
+"use strict";
+const db=createClient("https://dkpezfzspltlywnarfiv.supabase.co","sb_publishable_ScN9asgxl4kDKEesHcQ8Jg_sn9oNoNo");
+const $=s=>document.querySelector(s), state={q:"",type:"all",drivers:[]};
+const el=(tag,cls,txt)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(txt!=null)n.textContent=txt;return n};
+const initials=n=>String(n||"?").trim().split(/\s+/).slice(0,2).map(x=>x[0]||"").join("").toUpperCase();
+const tel=p=>{const x=String(p||"").replace(/[^\d+]/g,"");return x.length>=7?"tel:"+x:""};
+const photo=u=>{try{const x=new URL(u);return x.protocol==="https:"?x.href:""}catch(_){return ""}};
+function card(d){
+ const n=$("#tplCard").content.firstElementChild.cloneNode(true),slot=n.querySelector(".avatar-slot"),p=photo(d.photo_url);
+ if(p){const im=el("img","avatar");im.src=p;im.alt="Фото: "+d.name;im.loading="lazy";im.onerror=()=>im.replaceWith(el("div","avatar initials",initials(d.name)));slot.replaceWith(im)}
+ else slot.replaceWith(el("div","avatar initials",initials(d.name)));
+ n.querySelector(".name").textContent=d.name||"Водитель";
+ n.querySelector(".car").textContent=[d.car_model,d.car_color].filter(Boolean).join(", ")||"Автомобиль не указан";
+ const badges=n.querySelector(".badges");badges.append(el("span","badge free","Принимает заказы"));
+ if(d.service_area)badges.append(el("span","badge",d.service_area));
+ if(d.plate_number)badges.append(el("span","plate",d.plate_number));
+ const rows=n.querySelector(".rows");if(d.service_area)rows.append(el("div","row","Направление: "+d.service_area));else rows.remove();
+ const desc=n.querySelector(".descr"),more=n.querySelector(".more");
+ if(d.description){desc.textContent=d.description;if(d.description.length>140||d.description.split("\n").length>3){more.hidden=false;more.onclick=()=>{const c=desc.classList.toggle("clamped");more.textContent=c?"Показать полностью":"Свернуть"}}else desc.classList.remove("clamped")}else{desc.remove();more.remove()}
+ n.querySelector(".phone").textContent=d.phone||"";
+ const h=tel(d.phone);n.querySelector(".card-foot").append(h?Object.assign(el("a","call","Позвонить"),{href:h}):el("span","call","Телефон не указан"));
+ return n;
+}
+function render(){
+ const q=state.q.trim().toLocaleLowerCase("ru"),items=state.drivers.filter(d=>{
+ const hay=[d.name,d.phone,d.car_model,d.car_color,d.plate_number,d.description,d.service_area].join(" ").toLocaleLowerCase("ru");
+ if(q&&!hay.includes(q))return false;
+ const a=String(d.service_area||"").toLocaleLowerCase("ru");
+ if(state.type==="local"&&!/(аскино|по району|местн)/i.test(a))return false;
+ if(state.type==="intercity"&&!/(межгород|междугород|уфа|бирск|нефтекамск)/i.test(a))return false;
+ return true;
+ });
+ const grid=$("#grid");grid.textContent="";
+ if(!items.length){$("#count").textContent="Водители не найдены";const b=el("div","state");b.append(el("h2","","Водителей пока нет"));b.append(el("p","",q||state.type!=="all"?"Измените поисковый запрос или фильтр.":"Список водителей скоро появится. Загляните позже."));grid.append(b)}
+ else{$("#count").textContent="Найдено "+items.length+" "+(items.length===1?"водитель":items.length<5?"водителя":"водителей");const f=document.createDocumentFragment();items.forEach(d=>f.append(card(d)));grid.append(f)}
+ grid.setAttribute("aria-busy","false");
+}
+async function load(){
+ $("#grid").setAttribute("aria-busy","true");$("#count").textContent="Загрузка…";
+ const {data,error}=await db.from("drivers").select("id,name,phone,car_model,car_color,plate_number,photo_url,description,service_area,is_active,sort_order,created_at").eq("is_active",true).order("sort_order").order("created_at",{ascending:false});
+ if(error){console.error(error);$("#grid").textContent="";$("#count").textContent="Ошибка загрузки";const b=el("div","state");b.append(el("h2","","Каталог временно недоступен"));b.append(el("p","","Не удалось подключиться к базе. Попробуйте обновить страницу позже."));$("#grid").append(b);$("#grid").setAttribute("aria-busy","false");return}
+ state.drivers=data||[];render();
+}
+const q=$("#q"),search=$("#searchBox"),segments=document.querySelectorAll(".seg button");
+function sync(){segments.forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.type===state.type)));search.classList.toggle("has-value",!!q.value)}
+q.addEventListener("input",()=>{state.q=q.value.slice(0,64);sync();render()});
+$("#clearQ").addEventListener("click",()=>{q.value="";state.q="";sync();render();q.focus()});
+segments.forEach(b=>b.addEventListener("click",()=>{state.type=b.dataset.type;sync();render()}));
+$("#themeBtn").addEventListener("click",()=>{const t=document.documentElement.dataset.theme==="dark"?"light":"dark";document.documentElement.dataset.theme=t;try{localStorage.setItem("askino-theme",t)}catch(_){}});
+const params=new URLSearchParams(location.search);state.q=(params.get("q")||"").slice(0,64);state.type=["local","intercity"].includes(params.get("type"))?params.get("type"):"all";q.value=state.q;sync();load();
 })();
 </script>
 </body>
