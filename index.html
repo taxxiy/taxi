@@ -399,7 +399,17 @@ async function showTaxiDashboard(user){
  for(const key of ["name","phone","car_model","car_color","plate_number","photo_url","service_area","description"])listingForm.elements[key].value=listing?.[key]|| (key==="name"?profile.display_name||"":key==="phone"?profile.phone||"":"");
  $("#publishTaxiListing").textContent=listing?"Сохранить изменения":"Опубликовать объявление";
 }
-async function handleAuthSession(session){if(!session){currentTaxiUser=null;currentListingId=null;dashboard.hidden=true;$("#driverCta").hidden=false;$("#driverGuestActions").hidden=false;$("#driverOwnerActions").hidden=true;$("#driverCtaTitle").textContent="Вы таксист?";$("#driverCtaText").textContent="Зарегистрируйтесь или войдите, чтобы разместить своё объявление в каталоге Askino Taxi.";$("#taxiTab").hidden=true;$("#taxiPane").hidden=true;$("#passengerPane").hidden=false;$("#passengerTab").classList.add("active");$("#passengerTab").setAttribute("aria-selected","true");$("#taxiTab").classList.remove("active");$("#taxiTab").setAttribute("aria-selected","false");$("#profileTrigger").hidden=true;$("#profileMenu").hidden=true;$("#profileTrigger").setAttribute("aria-expanded","false");return}await showTaxiDashboard(session.user)}
+async function handleAuthSession(session){
+ if(!session){
+  currentTaxiUser=null;currentListingId=null;dashboard.hidden=true;
+  $("#driverCta").hidden=false;$("#driverGuestActions").hidden=false;$("#driverOwnerActions").hidden=true;
+  $("#driverCtaTitle").textContent="Вы таксист?";
+  $("#driverCtaText").textContent="Зарегистрируйтесь или войдите, чтобы разместить своё объявление в каталоге Askino Taxi.";
+  $("#profileTrigger").hidden=true;$("#profileMenu").hidden=true;$("#profileTrigger").setAttribute("aria-expanded","false");
+  return;
+ }
+ await showTaxiDashboard(session.user);
+}
 $("#createTaxiListing").addEventListener("click",()=>{dashboard.hidden=false;dashboard.scrollIntoView({behavior:"smooth",block:"start"});if(!currentListingId)listingForm.elements.name.focus()});
 function translateAuthError(raw){const s=String(raw||"").toLowerCase();if(s.includes("invalid login credentials")||s.includes("invalid_credentials")||s.includes("user not found"))return "Неверный логин или пароль.";if(s.includes("already")||s.includes("registered"))return "Аккаунт с таким логином уже существует.";if(s.includes("password")||s.includes("weak"))return "Пароль слишком короткий или ненадёжный. Используйте минимум 8 символов.";if(s.includes("email not confirmed"))return "Аккаунт не подтверждён. Обратитесь в поддержку.";if(s.includes("too many requests")||s.includes("rate limit")||s.includes("email rate limit"))return "Слишком много попыток. Подождите несколько минут и попробуйте снова.";if(s.includes("network")||s.includes("failed to fetch"))return "Нет соединения с сервером. Проверьте интернет.";if(s.includes("banned")||s.includes("forbidden"))return "Доступ к аккаунту ограничен. Обратитесь к администратору.";return "Не удалось выполнить действие. Проверьте данные и попробуйте ещё раз."};registerForm.addEventListener("submit",async e=>{
  e.preventDefault();const fd=new FormData(registerForm),password=String(fd.get("password")),repeat=String(fd.get("password_repeat")),username=String(fd.get("username")).trim().toLowerCase();
