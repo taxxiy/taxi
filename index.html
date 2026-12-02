@@ -356,12 +356,18 @@ function card(d){
  const h=tel(d.phone);
  if(h){
   const call=Object.assign(el("a","call","Позвонить"),{href:h,title:"Номер скопируется, затем откроется приложение телефона"});
+  let copiedLabelTimer;
   call.addEventListener("click",()=>{
    const number=String(d.phone||"").trim();
    if(!number)return;
+   const showCopied=()=>{
+    call.textContent="Скопировано";
+    clearTimeout(copiedLabelTimer);
+    copiedLabelTimer=setTimeout(()=>{call.textContent="Позвонить"},2000);
+   };
    if(navigator.clipboard&&window.isSecureContext){
-    navigator.clipboard.writeText(number).catch(()=>copyPhoneFallback(number));
-   }else copyPhoneFallback(number);
+    navigator.clipboard.writeText(number).then(showCopied).catch(()=>{copyPhoneFallback(number);showCopied()});
+   }else{copyPhoneFallback(number);showCopied()}
   });
   n.querySelector(".card-foot").append(call);
  }else n.querySelector(".card-foot").append(el("span","call","Телефон не указан"));
