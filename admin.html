@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ru" data-theme="light"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Askino Taxi — админка</title>
+<html lang="ru" data-theme="dark"><head><script>try{localStorage.setItem("askino-admin-theme","dark")}catch(e){}</script><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Askino Taxi — админка</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%231c1f23'/%3E%3Cpath d='M32 13 47 51h-8L32 26 24 51h-8z' fill='%23c6f432'/%3E%3C/svg%3E">
 <style>
 :root{--lime:#c6f432;--ink:#1c1f23;--bg:#f3f5f6;--surface:#fff;--muted:#626b74;--border:#e1e5e8;--danger:#c93636;color-scheme:light}
@@ -83,6 +83,6 @@ async function setActive(d){const {error}=await db.from("drivers").update({is_ac
 async function remove(d){if(!confirm("Удалить объявление водителя «"+d.name+"»?"))return;const {error}=await db.from("drivers").delete().eq("id",d.id);if(error)alert("Ошибка: "+error.message);else{if(form.elements.id.value===d.id)reset();await load()}}
 $("#cancel").onclick=reset;$("#filter").oninput=draw;
 $("#newDriver").onclick=()=>{reset();$("#formTitle").textContent="Добавить водителя";document.querySelector(".editor-panel").scrollIntoView({behavior:"smooth",block:"start"});form.elements.name.focus()};
-document.querySelectorAll(".filter-tab").forEach(b=>b.addEventListener("click",()=>{currentFilter=b.dataset.filter;document.querySelectorAll(".filter-tab").forEach(x=>x.classList.toggle("active",x===b));draw()}));$("#logout").onclick=async()=>{await stopOnlineCounter();await db.auth.signOut();$("#app").classList.add("hidden");$("#login").classList.remove("hidden")};$("#theme").onclick=()=>{document.documentElement.dataset.theme=document.documentElement.dataset.theme==="dark"?"light":"dark"};
+document.querySelectorAll(".filter-tab").forEach(b=>b.addEventListener("click",()=>{currentFilter=b.dataset.filter;document.querySelectorAll(".filter-tab").forEach(x=>x.classList.toggle("active",x===b));draw()}));$("#logout").onclick=async()=>{await stopOnlineCounter();await db.auth.signOut();$("#app").classList.add("hidden");$("#login").classList.remove("hidden")};$("#theme").onclick=()=>{const t=document.documentElement.dataset.theme==="dark"?"light":"dark";document.documentElement.dataset.theme=t;try{localStorage.setItem("askino-admin-theme",t)}catch(e){}};
 db.auth.getSession().then(async({data})=>{if(data.session&&await checkAdmin()){$("#login").classList.add("hidden");$("#app").classList.remove("hidden");startOnlineCounter();load();loadOnlineBoost()}});
 </script></body></html>
