@@ -83,7 +83,7 @@ async function load(){const {data,error}=await db.from("drivers").select("*").or
 let memberRows=[];
 async function loadMembers(){
  const box=$("#memberList");box.textContent="Загружаю участников…";
- const {data,error}=await db.from("member_profiles").select("user_id,role,display_name,phone,email,driver_id,created_at").order("created_at",{ascending:false});
+ const {data,error}=await db.from("member_profiles").select("user_id,role,display_name,phone,email,driver_id,created_at,is_banned,banned_until").order("created_at",{ascending:false});
  if(error){box.textContent="Ошибка загрузки участников: "+error.message;return}
  memberRows=data||[];$("#memberCount").textContent=String(memberRows.length);drawMembers();
 }
@@ -96,13 +96,13 @@ function drawMembers(){
   const item=document.createElement("article");item.className="driver";
   const main=document.createElement("main"),title=document.createElement("strong");title.textContent=m.display_name||"Без имени";main.append(title);
   const info=document.createElement("div");info.className="muted";info.textContent=[m.email,m.phone,new Date(m.created_at).toLocaleDateString("ru-RU")].filter(Boolean).join(" · ");main.append(info);
-  const role=document.createElement("span");role.className="status";role.textContent=m.role==="taxi_driver"?"🚕 Таксист":"👤 Пассажир";main.append(role);
+  const role=document.createElement("span");role.className="status";role.textContent=m.role==="taxi_driver"?"🚕 Таксист":"👤 Пассажир";main.append(role);if(m.is_banned){const banned=document.createElement("span");banned.className="status";banned.style.background="#5b2020";banned.style.color="#fff";banned.textContent="Заблокирован";main.append(banned)}
   if(m.driver_id){const linked=document.createElement("span");linked.className="muted";linked.textContent=" · Связано с объявлением";main.append(linked)}
   const actions=document.createElement("div");actions.className="actions";
   const roleSelect=document.createElement("select");roleSelect.className="btn";roleSelect.innerHTML='<option value="passenger">Пассажир</option><option value="taxi_driver">Таксист</option>';roleSelect.value=m.role;
   roleSelect.addEventListener("change",async()=>{const {error}=await db.from("member_profiles").update({role:roleSelect.value,updated_at:new Date().toISOString()}).eq("user_id",m.user_id);if(error){alert("Не удалось изменить роль: "+error.message);roleSelect.value=m.role}else{m.role=roleSelect.value;drawMembers()}});
-  const ban=document.createElement("button");ban.className="btn "+(m.banned_until&&new Date(m.banned_until)>new Date()?"primary":"danger");ban.textContent=m.banned_until&&new Date(m.banned_until)>new Date()?"Разблокировать":"Заблокировать";
-  ban.onclick=async()=>{const action=ban.textContent==="Заблокировать"?"ban":"unban";if(!confirm((action==="ban"?"Заблокировать":"Разблокировать")+" аккаунт "+(m.email||m.display_name)+"?"))return;ban.disabled=true;const {data:{session}}=await db.auth.getSession();const {data,error}=await db.functions.invoke("manage-member-ban",{body:{user_id:m.user_id,action},headers:{Authorization:"Bearer "+session.access_token}});ban.disabled=false;if(error||data?.error){alert("Не удалось выполнить действие: "+(data?.error||error?.message));return}await loadMembers()};
+  const ban=document.createElement("button");ban.className="btn "+(m.is_banned?"primary":"danger");ban.textContent=m.banned_until&&new Date(m.banned_until)>new Date()?"Разблокировать":"Заблокировать";
+  ban.onclick=async()=>{const action=!m.is_banned?"ban":"unban";if(!confirm((action==="ban"?"Заблокировать":"Разблокировать")+" аккаунт "+(m.email||m.display_name)+"?"))return;ban.disabled=true;const {data:{session}}=await db.auth.getSession();const {data,error}=await db.functions.invoke("manage-member-ban",{body:{user_id:m.user_id,action},headers:{Authorization:"Bearer "+session.access_token}});ban.disabled=false;if(error||data?.error){alert("Не удалось выполнить действие: "+(data?.error||error?.message));return}await loadMembers()};
   actions.append(roleSelect,ban);main.append(actions);item.append(main);box.append(item);
  }
 }
