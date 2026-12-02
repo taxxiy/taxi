@@ -256,6 +256,7 @@
   <section class="panel" id="driverDashboard" hidden style="margin:0 0 28px;padding:22px;border:1px solid var(--border);border-radius:18px;background:var(--surface)">
     <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><div><h2 style="margin:0 0 4px">Кабинет таксиста</h2><p class="muted" id="driverWelcome" style="margin:0">Ваше объявление публикуется автоматически.</p></div><button class="btn" id="taxiLogout" type="button">Выйти</button></div>
     <div class="listing-tip" role="note"><span class="listing-tip-icon" aria-hidden="true">✦</span><div><strong>Заполните объявление подробнее</strong><p>Укажите автомобиль, добавьте фото и расскажите о маршрутах. Чем больше полезной информации увидит пассажир, тем проще ему выбрать именно вас и тем выше шанс получить звонок.</p></div></div>
+    <div class="listing-tip" role="note"><span class="listing-tip-icon" aria-hidden="true">◷</span><div><strong>Укажите время работы</strong><p>Выберите, с которого и до которого часа принимаете заказы. После указанного времени объявление автоматически скроется из каталога, а в начале следующего рабочего периода появится снова. Время указано по Аскино.</p></div></div>
     <form id="taxiListingForm" class="grid" style="margin-top:16px" onsubmit="return false">
       <label class="f">Имя<input name="name" maxlength="120" placeholder="Необязательно"></label>
       <label class="f">Телефон<input name="phone" required maxlength="40" placeholder="+7..."></label>
@@ -263,6 +264,8 @@
       <label class="f">Цвет автомобиля<input name="car_color" maxlength="60" placeholder="Необязательно"></label>
       <label class="f">Госномер<input name="plate_number" maxlength="30" placeholder="Необязательно"></label>
       <label class="f">Ссылка на фото<input name="photo_url" type="url" maxlength="500" placeholder="Необязательно"></label>
+      <label class="f">Рабочее время с<input name="available_from" type="time" required value="00:00"></label>
+      <label class="f">Рабочее время до<input name="available_until" type="time" required value="23:59"></label>
       <label class="f full">Направления<input name="service_area" required maxlength="250" placeholder="Аскино, межгород"></label>
       <label class="f full">Описание<textarea name="description" rows="3" maxlength="1200" placeholder="Расскажите о поездках и услугах"></textarea></label>
       <div class="f full"><button class="call" id="publishTaxiListing" type="submit">Опубликовать объявление</button><p class="muted" id="taxiListingMsg" role="status"></p></div>
@@ -351,6 +354,7 @@ function card(d){
  if(d.service_area)badges.append(el("span","badge",d.service_area));
  if(d.plate_number)badges.append(el("span","plate",d.plate_number));
  const rows=n.querySelector(".rows");if(d.service_area)rows.append(el("div","row","Направление: "+d.service_area));else rows.remove();
+ if(d.available_from&&d.available_until)rows.append(el("div","row","Время работы: "+String(d.available_from).slice(0,5)+"–"+String(d.available_until).slice(0,5)));
  const desc=n.querySelector(".descr"),more=n.querySelector(".more");
  if(d.description){desc.textContent=d.description;if(d.description.length>140||d.description.split("\n").length>3){more.hidden=false;more.onclick=()=>{const c=desc.classList.toggle("clamped");more.textContent=c?"Показать полностью":"Свернуть"}}else desc.classList.remove("clamped")}else{desc.remove();more.remove()}
  n.querySelector(".phone").textContent=d.phone||"";
@@ -375,7 +379,13 @@ function card(d){
  return n;
 }
 function render(){
+ const askinoTime=new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Yekaterinburg",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(new Date());
+ const nowMinutes=Number(askinoTime.slice(0,2))*60+Number(askinoTime.slice(3,5));
  const q=state.q.trim().toLocaleLowerCase("ru"),items=state.drivers.filter(d=>{
+ const from=String(d.available_from||"00:00").slice(0,5),until=String(d.available_until||"23:59").slice(0,5);
+ const fromMinutes=Number(from.slice(0,2))*60+Number(from.slice(3,5)),untilMinutes=Number(until.slice(0,2))*60+Number(until.slice(3,5));
+ const inWorkingHours=fromMinutes<untilMinutes?(nowMinutes>=fromMinutes&&nowMinutes<untilMinutes):(nowMinutes>=fromMinutes||nowMinutes<untilMinutes);
+ if(!inWorkingHours)return false;
  const hay=[d.name,d.phone,d.car_model,d.car_color,d.plate_number,d.description,d.service_area].join(" ").toLocaleLowerCase("ru");
  if(q&&!hay.includes(q))return false;
  const a=String(d.service_area||"").trim().toLocaleLowerCase("ru").replace(/ё/g,"е");
@@ -405,7 +415,7 @@ loadPublicOnlineBoost();
 setInterval(loadPublicOnlineBoost,10000);
 async function load(){
  $("#grid").setAttribute("aria-busy","true");$("#count").textContent="Загрузка…";
- const {data,error}=await db.from("drivers").select("id,name,phone,car_model,car_color,plate_number,photo_url,description,service_area,is_active,sort_order,created_at").eq("is_active",true).order("sort_order").order("created_at",{ascending:false});
+ const {data,error}=await db.from("drivers").select("id,name,phone,car_model,car_color,plate_number,photo_url,description,service_area,available_from,available_until,is_active,sort_order,created_at").eq("is_active",true).order("sort_order").order("created_at",{ascending:false});
  if(error){console.error(error);$("#grid").textContent="";$("#count").textContent="Ошибка загрузки";const b=el("div","state");b.append(el("h2","","Каталог временно недоступен"));b.append(el("p","","Не удалось подключиться к базе. Попробуйте обновить страницу позже."));$("#grid").append(b);$("#grid").setAttribute("aria-busy","false");return}
  state.drivers=data||[];render();
 }
@@ -429,6 +439,8 @@ async function showTaxiDashboard(user){
  if(error){$("#taxiListingMsg").textContent="Не удалось загрузить объявление: "+error.message;return}
  listingForm.reset();currentListingId=listing?.id||null;$("#driverCtaTitle").textContent="Ваше объявление";$("#driverCtaText").textContent=listing?"Ваше объявление уже опубликовано. Вы можете изменить его данные.":"Создайте объявление, чтобы пассажиры могли найти вас в каталоге.";$("#createTaxiListing").textContent=listing?"Редактировать объявление":"Выложить объявление";
  for(const key of ["name","phone","car_model","car_color","plate_number","photo_url","service_area","description"])listingForm.elements[key].value=listing?.[key]|| (key==="name"?"":key==="phone"?profile.phone||"":"");
+ listingForm.elements.available_from.value=String(listing?.available_from||"00:00").slice(0,5);
+ listingForm.elements.available_until.value=String(listing?.available_until||"23:59").slice(0,5);
  $("#publishTaxiListing").textContent=listing?"Сохранить изменения":"Опубликовать объявление";
 }
 async function handleAuthSession(session){
@@ -455,7 +467,9 @@ function translateAuthError(raw){const s=String(raw||"").toLowerCase();if(s.incl
 });
 loginForm.addEventListener("submit",async e=>{e.preventDefault();const fd=new FormData(loginForm),username=String(fd.get("username")).trim().toLowerCase();if(!/^[a-z]{3,24}$/.test(username)){authMessage.textContent="Логин должен содержать только английские буквы, минимум 3 символа.";return}authMessage.textContent="Входим…";const {error}=await db.auth.signInWithPassword({email:loginEmail(username),password:String(fd.get("password"))});if(error){authMessage.textContent=translateAuthError(error.message);return}closeTaxiModal();loginForm.reset()});
 listingForm.addEventListener("submit",async e=>{
- e.preventDefault();if(!currentTaxiUser)return;const fd=new FormData(listingForm),record={owner_user_id:currentTaxiUser.id,name:String(fd.get("name")).trim()||"Без имени",phone:String(fd.get("phone")).trim(),car_model:String(fd.get("car_model")).trim()||null,car_color:String(fd.get("car_color")).trim()||null,plate_number:String(fd.get("plate_number")).trim()||null,photo_url:String(fd.get("photo_url")).trim()||null,service_area:String(fd.get("service_area")).trim()||null,description:String(fd.get("description")).trim()||null,is_active:true,sort_order:0};
+ e.preventDefault();if(!currentTaxiUser)return;const fd=new FormData(listingForm),availableFrom=String(fd.get("available_from")),availableUntil=String(fd.get("available_until"));
+ if(!availableFrom||!availableUntil||availableFrom===availableUntil){$("#taxiListingMsg").textContent="Укажите корректный интервал работы: время начала и окончания не должны совпадать.";return}
+ const record={owner_user_id:currentTaxiUser.id,name:String(fd.get("name")).trim()||"Без имени",phone:String(fd.get("phone")).trim(),available_from:availableFrom,available_until:availableUntil,car_model:String(fd.get("car_model")).trim()||null,car_color:String(fd.get("car_color")).trim()||null,plate_number:String(fd.get("plate_number")).trim()||null,photo_url:String(fd.get("photo_url")).trim()||null,service_area:String(fd.get("service_area")).trim()||null,description:String(fd.get("description")).trim()||null,is_active:true,sort_order:0};
  const btn=$("#publishTaxiListing");btn.disabled=true;$("#taxiListingMsg").textContent="Публикуем…";
  const result=currentListingId?await db.from("drivers").update(record).eq("id",currentListingId).select("id").single():await db.from("drivers").insert(record).select("id").single();
  btn.disabled=false;if(result.error){$("#taxiListingMsg").textContent="Не удалось опубликовать: "+result.error.message;return}
