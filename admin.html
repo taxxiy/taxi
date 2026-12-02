@@ -63,7 +63,7 @@
 </main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <script>
-const db=window.supabase.createClient("https://dkpezfzspltlywnarfiv.supabase.co","sb_publishable_ScN9asgxl4kDKEesHcQ8Jg_sn9oNoNo");
+const db=window.supabase.createClient("https://dkpezfzspltlywnarfiv.supabase.co","sb_publishable_ScN9asgxl4kDKEesHcQ8Jg_sn9oNoNo",{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false,storageKey:"askino-admin-auth-v1"}});
 const $=s=>document.querySelector(s), form=$("#driverForm");let rows=[],presenceChannel=null,currentFilter="all";
 function startOnlineCounter(){
  if(presenceChannel)return;
