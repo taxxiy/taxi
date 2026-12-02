@@ -378,9 +378,15 @@ function render(){
  const q=state.q.trim().toLocaleLowerCase("ru"),items=state.drivers.filter(d=>{
  const hay=[d.name,d.phone,d.car_model,d.car_color,d.plate_number,d.description,d.service_area].join(" ").toLocaleLowerCase("ru");
  if(q&&!hay.includes(q))return false;
- const a=String(d.service_area||"").toLocaleLowerCase("ru");
- if(state.type==="local"&&!/(аскино|по району|местн)/i.test(a))return false;
- if(state.type==="intercity"&&!/(межгород|междугород|уфа|бирск|нефтекамск)/i.test(a))return false;
+ const a=String(d.service_area||"").trim().toLocaleLowerCase("ru").replace(/ё/g,"е");
+ const startsFromAskino=/^аскино\s*(?:[-–—>→]|в\s+сторону)\s*\S+/i.test(a);
+ const localOnly=/^(?:аскино|по району|местн(?:ый|ая|ое)?|по аскино)$/i.test(a);
+ const isLocal=localOnly||startsFromAskino;
+ const hasIntercityMarker=/(межгород|междугород|уфа|бирск|нефтекамск|кумертау|салават|стерлитамак|ижевск|пермь|казань|челябинск|екатеринбург|москва)/i.test(a);
+ const hasRouteSeparator=/\S+\s*(?:[-–—>→])\s*\S+/i.test(a);
+ if(state.type==="local"&&!isLocal)return false;
+ if(state.type==="intercity"&&!(hasIntercityMarker||hasRouteSeparator)&&!isLocal)return false;
+ if(state.type==="intercity"&&localOnly&&!hasIntercityMarker)return false;
  return true;
  });
  const grid=$("#grid");grid.textContent="";
