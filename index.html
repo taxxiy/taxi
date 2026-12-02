@@ -72,7 +72,7 @@
     background: transparent; color: #fff; display: grid; place-items: center; cursor: pointer;
   }
   .icon-btn:hover { background: rgba(255,255,255,.08); }
-  .top-actions{display:flex;align-items:center;gap:10px;position:relative}.profile-trigger{width:44px;height:44px;border:2px solid var(--lime);border-radius:50%;background:var(--lime);color:var(--lime-ink);font-weight:850;font-size:15px;cursor:pointer;display:grid;place-items:center}.profile-trigger[hidden],.profile-menu[hidden],#createTaxiListing[hidden],#driverGuestActions[hidden]{display:none!important}.profile-menu{position:absolute;right:0;top:54px;z-index:1200;width:min(290px,calc(100vw - 32px));padding:16px;border:1px solid var(--border);border-radius:16px;background:var(--surface);color:var(--text);box-shadow:0 16px 44px rgba(0,0,0,.38)}.profile-menu strong{display:block;font-size:17px;overflow-wrap:anywhere}.profile-menu .profile-login,.profile-menu .profile-phone{color:var(--muted);font-size:13px;margin-top:4px;overflow-wrap:anywhere}.profile-menu .btn{width:100%;margin-top:12px}
+  .top-actions{display:flex;align-items:center;gap:10px;position:relative}.profile-trigger{width:44px;height:44px;border:2px solid var(--lime);border-radius:50%;background:var(--lime);color:var(--lime-ink);font-weight:850;font-size:15px;cursor:pointer;display:grid;place-items:center}.profile-trigger[hidden],.profile-menu[hidden]{display:none!important}.profile-menu{position:absolute;right:0;top:54px;z-index:1200;width:min(290px,calc(100vw - 32px));padding:16px;border:1px solid var(--border);border-radius:16px;background:var(--surface);color:var(--text);box-shadow:0 16px 44px rgba(0,0,0,.38)}.profile-menu strong{display:block;font-size:17px;overflow-wrap:anywhere}.profile-menu .profile-login,.profile-menu .profile-phone{color:var(--muted);font-size:13px;margin-top:4px;overflow-wrap:anywhere}.profile-menu .btn{width:100%;margin-top:12px}
   .icon-btn svg { width: 22px; height: 22px; }
   [data-theme="dark"] .i-sun { display: block; } [data-theme="dark"] .i-moon { display: none; }
   .i-sun { display: none; }
@@ -179,6 +179,7 @@
   @keyframes sk { to { background-position: -200% 0; } }
   @media (prefers-reduced-motion: reduce) { .skeleton { animation: none; } .call { transition: none; } }
 
+  .site-tabs{display:flex;gap:8px;margin:20px 0 16px}.site-tab{border:1px solid var(--border);border-radius:12px;padding:11px 18px;background:var(--surface);color:var(--text);font:inherit;font-weight:750;cursor:pointer}.site-tab.active{background:var(--lime);border-color:var(--lime);color:var(--lime-ink)}.site-tab[hidden],#passengerPane[hidden],#taxiPane[hidden]{display:none!important}
   /* блок для водителей и подвал */
   .driver-cta {
     background: var(--graphite); color: #fff; border-radius: var(--radius); padding: 22px; display: flex;
@@ -224,6 +225,8 @@
 </section>
 
 <main class="wrap">
+  <nav class="site-tabs" id="siteTabs" aria-label="Разделы сайта"><button type="button" class="site-tab active" id="passengerTab" aria-selected="true">Пассажирам</button><button type="button" class="site-tab" id="taxiTab" aria-selected="false" hidden>Кабинет водителя</button></nav>
+  <section id="passengerPane">
   <form class="controls" id="controls" role="search" onsubmit="return false">
     <label class="search" id="searchBox">
       <span class="sr-only">Поиск по имени, автомобилю и направлению</span>
@@ -238,10 +241,6 @@
     </div>
   </form>
 
-  <section class="driver-cta" id="driverCta">
-    <div><h2>Находите пассажиров в Аскино</h2><p id="ctaText">Разместите своё объявление на Askino Taxi и расскажите о своих поездках тем, кто ищет водителя.</p></div>
-    <div class="driver-cta-actions" id="driverGuestActions"><button class="call" id="openTaxiAuth" type="button">Регистрация</button><button class="call secondary" id="openTaxiLogin" type="button">Войти</button></div><button class="call" id="createTaxiListing" type="button" hidden>Создать объявление</button>
-  </section>
 
   <div class="meta-line">
     <span id="count" aria-live="polite">Загрузка…</span>
@@ -251,8 +250,9 @@
   <section class="grid" id="grid" aria-label="Водители" aria-busy="true">
     <div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div>
   </section>
-
-  <section class="panel" id="driverDashboard" hidden style="margin:0 0 28px;padding:22px;border:1px solid var(--border);border-radius:18px;background:var(--surface)">
+  </section>
+  <section class="panel" id="taxiPane" hidden style="margin:0 0 28px;padding:22px;border:1px solid var(--border);border-radius:18px;background:var(--surface)">
+  <section class="panel" id="driverDashboard" style="margin:0;padding:0;border:0;background:transparent">
     <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><div><h2 style="margin:0 0 4px">Кабинет таксиста</h2><p class="muted" id="driverWelcome" style="margin:0">Ваше объявление публикуется автоматически.</p></div><button class="btn" id="taxiLogout" type="button">Выйти</button></div>
     <form id="taxiListingForm" class="grid" style="margin-top:16px" onsubmit="return false">
       <label class="f">Имя<input name="name" required maxlength="120"></label>
@@ -391,14 +391,15 @@ async function showTaxiDashboard(user){
  currentTaxiUser=user;
  const {data:profile,error:profileError}=await db.from("member_profiles").select("role,display_name,username,phone,is_banned").eq("user_id",user.id).maybeSingle();
  if(profileError||!profile||profile.role!=="taxi_driver"||profile.is_banned){await db.auth.signOut();currentTaxiUser=null;authMessage.textContent=profile?.is_banned?"Ваш аккаунт заблокирован.":"Нет доступа к кабинету таксиста.";return}
- dashboard.hidden=true;$("#driverCta").hidden=false;$("#driverGuestActions").hidden=true;$("#createTaxiListing").hidden=false;$("#driverWelcome").textContent="Здравствуйте, "+(profile.display_name||"водитель")+". Изменения публикуются сразу.";const initials=String(profile.display_name||profile.username||"Т").trim().split(/\s+/).slice(0,2).map(x=>x[0]||"").join("").toLocaleUpperCase("ru");$("#profileTrigger").textContent=initials||"Т";$("#profileTrigger").hidden=false;$("#profileName").textContent=profile.display_name||"Таксист";$("#profileLogin").textContent=profile.username?"Логин: "+profile.username:"";$("#profilePhone").textContent=profile.phone?"Телефон: "+profile.phone:"Телефон не указан";
+ dashboard.hidden=false;$("#taxiTab").hidden=false;$("#driverWelcome").textContent="Здравствуйте, "+(profile.display_name||"водитель")+". Изменения публикуются сразу.";const initials=String(profile.display_name||profile.username||"Т").trim().split(/\s+/).slice(0,2).map(x=>x[0]||"").join("").toLocaleUpperCase("ru");$("#profileTrigger").textContent=initials||"Т";$("#profileTrigger").hidden=false;$("#profileName").textContent=profile.display_name||"Таксист";$("#profileLogin").textContent=profile.username?"Логин: "+profile.username:"";$("#profilePhone").textContent=profile.phone?"Телефон: "+profile.phone:"Телефон не указан";
  const {data:listing,error}=await db.from("drivers").select("*").eq("owner_user_id",user.id).maybeSingle();
  if(error){$("#taxiListingMsg").textContent="Не удалось загрузить объявление: "+error.message;return}
  listingForm.reset();currentListingId=listing?.id||null;
  for(const key of ["name","phone","car_model","car_color","plate_number","photo_url","service_area","description"])listingForm.elements[key].value=listing?.[key]|| (key==="name"?profile.display_name||"":key==="phone"?profile.phone||"":"");
  $("#publishTaxiListing").textContent=listing?"Сохранить изменения":"Опубликовать объявление";
 }
-async function handleAuthSession(session){if(!session){currentTaxiUser=null;currentListingId=null;dashboard.hidden=true;$("#driverCta").hidden=false;$("#driverGuestActions").hidden=false;$("#createTaxiListing").hidden=true;$("#profileTrigger").hidden=true;$("#profileMenu").hidden=true;$("#profileTrigger").setAttribute("aria-expanded","false");return}await showTaxiDashboard(session.user)}
+async function handleAuthSession(session){if(!session){currentTaxiUser=null;currentListingId=null;dashboard.hidden=true;$("#taxiTab").hidden=true;$("#taxiPane").hidden=true;$("#passengerPane").hidden=false;$("#passengerTab").classList.add("active");$("#passengerTab").setAttribute("aria-selected","true");$("#taxiTab").classList.remove("active");$("#taxiTab").setAttribute("aria-selected","false");$("#profileTrigger").hidden=true;$("#profileMenu").hidden=true;$("#profileTrigger").setAttribute("aria-expanded","false");return}await showTaxiDashboard(session.user);switchSiteTab("taxi")}
+function switchSiteTab(which){const taxi=which==="taxi"&&!!currentTaxiUser;$("#passengerPane").hidden=taxi;$("#taxiPane").hidden=!taxi;$("#passengerTab").classList.toggle("active",!taxi);$("#taxiTab").classList.toggle("active",taxi);$("#passengerTab").setAttribute("aria-selected",String(!taxi));$("#taxiTab").setAttribute("aria-selected",String(taxi));}$("#passengerTab").addEventListener("click",()=>switchSiteTab("passengers"));$("#taxiTab").addEventListener("click",()=>switchSiteTab("taxi"));
 function translateAuthError(raw){const s=String(raw||"").toLowerCase();if(s.includes("invalid login credentials")||s.includes("invalid_credentials")||s.includes("user not found"))return "Неверный логин или пароль.";if(s.includes("already")||s.includes("registered"))return "Аккаунт с таким логином уже существует.";if(s.includes("password")||s.includes("weak"))return "Пароль слишком короткий или ненадёжный. Используйте минимум 8 символов.";if(s.includes("email not confirmed"))return "Аккаунт не подтверждён. Обратитесь в поддержку.";if(s.includes("too many requests")||s.includes("rate limit")||s.includes("email rate limit"))return "Слишком много попыток. Подождите несколько минут и попробуйте снова.";if(s.includes("network")||s.includes("failed to fetch"))return "Нет соединения с сервером. Проверьте интернет.";if(s.includes("banned")||s.includes("forbidden"))return "Доступ к аккаунту ограничен. Обратитесь к администратору.";return "Не удалось выполнить действие. Проверьте данные и попробуйте ещё раз."};registerForm.addEventListener("submit",async e=>{
  e.preventDefault();const fd=new FormData(registerForm),password=String(fd.get("password")),repeat=String(fd.get("password_repeat")),username=String(fd.get("username")).trim().toLowerCase();
  if(!/^[a-zA-Z]{3,24}$/.test(username)){authMessage.textContent="Логин: только английские буквы A–Z, от 3 до 24 символов.";return}if(password.length<8||password.length>128){authMessage.textContent="Пароль должен содержать минимум 8 символов (максимум 128).";return}if(password!==repeat){authMessage.textContent="Пароли не совпадают.";return}
@@ -417,7 +418,7 @@ listingForm.addEventListener("submit",async e=>{
  btn.disabled=false;if(result.error){$("#taxiListingMsg").textContent="Не удалось опубликовать: "+result.error.message;return}
  currentListingId=result.data.id;btn.textContent="Сохранить изменения";$("#taxiListingMsg").textContent="Опубликовано! Объявление уже видно в каталоге.";await load();
 });
-$("#createTaxiListing").addEventListener("click",()=>{dashboard.hidden=false;dashboard.scrollIntoView({behavior:"smooth",block:"start"});if(!currentListingId)listingForm.elements.name.focus()});$("#profileTrigger").addEventListener("click",()=>{const open=$("#profileMenu").hidden;$("#profileMenu").hidden=!open;$("#profileTrigger").setAttribute("aria-expanded",String(open))});$("#profileLogout").addEventListener("click",async()=>{await db.auth.signOut();currentTaxiUser=null;dashboard.hidden=true;$("#driverCta").hidden=false;});$("#taxiLogout").addEventListener("click",async()=>{await db.auth.signOut();currentTaxiUser=null;dashboard.hidden=true;$("#driverCta").hidden=false;});document.addEventListener("click",e=>{if(!e.target.closest(".top-actions")){$("#profileMenu").hidden=true;$("#profileTrigger").setAttribute("aria-expanded","false")}});
+$("#profileTrigger").addEventListener("click",()=>{const open=$("#profileMenu").hidden;$("#profileMenu").hidden=!open;$("#profileTrigger").setAttribute("aria-expanded",String(open))});$("#profileLogout").addEventListener("click",async()=>{await db.auth.signOut();currentTaxiUser=null;dashboard.hidden=true;});$("#taxiLogout").addEventListener("click",async()=>{await db.auth.signOut();currentTaxiUser=null;dashboard.hidden=true;});document.addEventListener("click",e=>{if(!e.target.closest(".top-actions")){$("#profileMenu").hidden=true;$("#profileTrigger").setAttribute("aria-expanded","false")}});
 db.auth.onAuthStateChange((_event,session)=>{setTimeout(()=>handleAuthSession(session),0)});
 db.auth.getSession().then(({data})=>{if(data.session)handleAuthSession(data.session)});
 
