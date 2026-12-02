@@ -326,7 +326,7 @@ function render(){
 let publicOnlineBoost=0;
 async function loadPublicOnlineBoost(){const {data,error}=await db.from("site_settings").select("online_boost").eq("id",1).single();if(!error)publicOnlineBoost=Math.max(0,Number(data.online_boost)||0)}
 const presence=db.channel("askino-site-presence");
-function updatePublicOnline(){const actual=Object.values(presence.presenceState()).reduce((sum,entries)=>sum+(Array.isArray(entries)?entries.length:0),0);const live=$("#liveOnline");if(live)live.querySelector("span").textContent="Сейчас на сайте: "+actual;const node=$("#publicOnline");if(node)node.textContent="Активность на сайте: "+(actual+publicOnlineBoost);}
+function updatePublicOnline(){const actual=Object.values(presence.presenceState()).reduce((sum,entries)=>sum+(Array.isArray(entries)?entries.length:0),0);const live=$("#liveOnline");if(live)live.querySelector("span").textContent="Сейчас на сайте: "+(actual+publicOnlineBoost);const node=$("#publicOnline");if(node)node.textContent="Активность на сайте: "+(actual+publicOnlineBoost);}
 presence.on("presence",{event:"sync"},updatePublicOnline).on("presence",{event:"join"},updatePublicOnline).on("presence",{event:"leave"},updatePublicOnline).subscribe(async status=>{if(status==="SUBSCRIBED"){await presence.track({page:"public-site",online_at:new Date().toISOString()});await loadPublicOnlineBoost();updatePublicOnline()}});
 async function load(){
  $("#grid").setAttribute("aria-busy","true");$("#count").textContent="Загрузка…";
