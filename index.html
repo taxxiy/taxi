@@ -12,8 +12,7 @@
 <script>
   (function () {
     try {
-      var t = localStorage.getItem("askino-theme");
-      if (!t) t = "dark";
+      var t = "dark";
       document.documentElement.setAttribute("data-theme", t);
     } catch (e) {}
   })();
