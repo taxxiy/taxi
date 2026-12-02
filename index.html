@@ -317,6 +317,8 @@ function render(){
  else{$("#count").textContent="Найдено "+items.length+" "+(items.length===1?"водитель":items.length<5?"водителя":"водителей");const f=document.createDocumentFragment();items.forEach(d=>f.append(card(d)));grid.append(f)}
  grid.setAttribute("aria-busy","false");
 }
+const presence=db.channel("askino-site-presence");
+presence.subscribe(async status=>{if(status==="SUBSCRIBED"){await presence.track({page:"public-site",online_at:new Date().toISOString()})}});
 async function load(){
  $("#grid").setAttribute("aria-busy","true");$("#count").textContent="Загрузка…";
  const {data,error}=await db.from("drivers").select("id,name,phone,car_model,car_color,plate_number,photo_url,description,service_area,is_active,sort_order,created_at").eq("is_active",true).order("sort_order").order("created_at",{ascending:false});
