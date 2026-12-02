@@ -186,7 +186,7 @@
   .driver-cta h2 { margin: 0 0 4px; font-size: 20px; }
   .driver-cta p { margin: 0; color: #c4cad0; }
   .driver-cta .call { padding: 0 22px; height: 50px; font-size: 16px; }
-  .taxi-modal[hidden],#driverDashboard[hidden]{display:none!important}.taxi-modal{position:fixed;inset:0;z-index:1000;display:grid;place-items:center;padding:18px}.taxi-modal-backdrop{position:absolute;inset:0;background:rgba(0,0,0,.62);backdrop-filter:blur(9px)}.taxi-modal-card{position:relative;width:min(100%,440px);max-height:min(90vh,760px);overflow:auto;background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:22px;padding:26px;box-shadow:0 24px 80px rgba(0,0,0,.45)}.taxi-modal-card h2{margin:5px 0 16px;font-size:25px}.taxi-modal-close{position:absolute;right:14px;top:10px;border:0;background:transparent;color:var(--muted);font-size:30px;cursor:pointer}.taxi-auth-tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:4px;background:var(--surface-2);border-radius:12px;margin-bottom:16px}.taxi-auth-tabs button{border:0;background:transparent;border-radius:9px;padding:10px;cursor:pointer;color:var(--muted);font-weight:700}.taxi-auth-tabs button.active{background:var(--lime);color:var(--lime-ink)}.taxi-auth-form{display:grid;gap:12px}.taxi-auth-form .call{width:100%;margin-top:4px}.taxi-modal-card .f input,.taxi-modal-card .f textarea,.taxi-modal-card .f select,#driverDashboard .f input,#driverDashboard .f textarea{width:100%;min-height:46px;padding:11px 12px;border:1px solid var(--border);border-radius:11px;background:var(--surface-2);color:var(--text)}.taxi-modal-card .f,#driverDashboard .f{display:grid;gap:5px;font-weight:650}#driverDashboard .f.full{grid-column:1/-1}.btn{border:1px solid var(--border);border-radius:10px;background:var(--surface-2);padding:9px 13px;cursor:pointer;font-weight:700}.btn:disabled{opacity:.55;cursor:not-allowed}.taxi-modal-card #taxiAuthMessage{min-height:18px;margin:12px 0 0}
+  .taxi-modal[hidden],#driverDashboard[hidden]{display:none!important}.taxi-modal{position:fixed;inset:0;z-index:1000;display:grid;place-items:center;padding:18px}.taxi-modal-backdrop{position:absolute;inset:0;background:rgba(0,0,0,.62);backdrop-filter:blur(9px)}.taxi-modal-card{position:relative;width:min(100%,440px);max-height:min(90vh,760px);overflow:auto;background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:22px;padding:26px;box-shadow:0 24px 80px rgba(0,0,0,.45)}.taxi-modal-card h2{margin:5px 0 16px;font-size:25px}.taxi-modal-close{position:absolute;right:14px;top:10px;border:0;background:transparent;color:var(--muted);font-size:30px;cursor:pointer}.taxi-auth-form{display:grid;gap:12px}.taxi-auth-switch{border:0;background:transparent;color:var(--muted);text-decoration:underline;cursor:pointer;padding:7px;font:inherit;font-size:14px}.driver-cta-actions{display:flex;gap:10px;flex-wrap:wrap}.driver-cta-actions .call{padding:0 20px}.driver-cta-actions .call.secondary{border:1px solid rgba(255,255,255,.2)}.taxi-auth-form .call{width:100%;margin-top:4px}.taxi-modal-card .f input,.taxi-modal-card .f textarea,.taxi-modal-card .f select,#driverDashboard .f input,#driverDashboard .f textarea{width:100%;min-height:46px;padding:11px 12px;border:1px solid var(--border);border-radius:11px;background:var(--surface-2);color:var(--text)}.taxi-modal-card .f,#driverDashboard .f{display:grid;gap:5px;font-weight:650}#driverDashboard .f.full{grid-column:1/-1}.btn{border:1px solid var(--border);border-radius:10px;background:var(--surface-2);padding:9px 13px;cursor:pointer;font-weight:700}.btn:disabled{opacity:.55;cursor:not-allowed}.taxi-modal-card #taxiAuthMessage{min-height:18px;margin:12px 0 0}
   footer { margin-top: auto; border-top: 1px solid var(--border); color: var(--muted); font-size: 14px; }
   footer .wrap { padding-top: 20px; padding-bottom: 28px; display: grid; gap: 8px; }
   footer nav { display: flex; gap: 16px; flex-wrap: wrap; }
@@ -238,7 +238,7 @@
 
   <section class="driver-cta" id="driverCta">
     <div><h2>Вы таксист?</h2><p id="ctaText">Создайте аккаунт и разместите объявление в каталоге Askino Taxi.</p></div>
-    <button class="call" id="openTaxiAuth" type="button">Я таксист</button>
+    <div class="driver-cta-actions"><button class="call" id="openTaxiAuth" type="button">Регистрация</button><button class="call secondary" id="openTaxiLogin" type="button">Войти</button></div>
   </section>
 
   <div class="meta-line">
@@ -269,7 +269,6 @@
     <section class="taxi-modal-card" role="dialog" aria-modal="true" aria-labelledby="taxiAuthTitle">
       <button class="taxi-modal-close" id="closeTaxiAuth" type="button" aria-label="Закрыть">×</button>
       <div class="eyebrow">ASKINO TAXI</div><h2 id="taxiAuthTitle">Кабинет таксиста</h2>
-      <div class="taxi-auth-tabs"><button type="button" class="active" data-auth-mode="register">Регистрация</button><button type="button" data-auth-mode="login">Войти</button></div>
       <form id="taxiRegisterForm" class="taxi-auth-form" onsubmit="return false">
         <label class="f">Ваше имя<input name="display_name" required minlength="2" maxlength="80" autocomplete="name" placeholder="Имя"></label>
         <label class="f">Логин<input name="username" required minlength="3" maxlength="24" pattern="[A-Za-z0-9._-]{3,24}" autocomplete="username" placeholder="Придумайте логин"></label>
@@ -277,11 +276,13 @@
         <label class="f">Повторите пароль<input name="password_repeat" type="password" required minlength="8" maxlength="128" autocomplete="new-password" placeholder="Повторите пароль"></label>
         <label class="f">Телефон <span class="muted">(необязательно)</span><input name="phone" maxlength="30" autocomplete="tel" placeholder="+7..."></label>
         <button class="call" type="submit" id="taxiRegisterSubmit">Создать аккаунт</button>
+        <button class="taxi-auth-switch" type="button" data-auth-mode="login">Уже есть аккаунт? Войти</button>
       </form>
       <form id="taxiLoginForm" class="taxi-auth-form" hidden onsubmit="return false">
         <label class="f">Логин<input name="username" required autocomplete="username" placeholder="Ваш логин"></label>
         <label class="f">Пароль<input name="password" type="password" required autocomplete="current-password" placeholder="Ваш пароль"></label>
         <button class="call" type="submit">Войти</button>
+        <button class="taxi-auth-switch" type="button" data-auth-mode="register">Нет аккаунта? Зарегистрироваться</button>
       </form>
       <p class="muted" id="taxiAuthMessage" role="status"></p>
     </section>
@@ -379,9 +380,9 @@ const authModal=$("#taxiAuthModal"),registerForm=$("#taxiRegisterForm"),loginFor
 let currentTaxiUser=null,currentListingId=null;
 const loginEmail=name=>String(name||"").trim().toLowerCase()+"@accounts.askino-taxi.com";
 function setAuthMode(mode){const isRegister=mode==="register";registerForm.hidden=!isRegister;loginForm.hidden=isRegister;document.querySelectorAll("[data-auth-mode]").forEach(b=>b.classList.toggle("active",b.dataset.authMode===mode));$("#taxiAuthTitle").textContent=isRegister?"Регистрация таксиста":"Вход для таксиста";authMessage.textContent=""}
-function openTaxiModal(){authModal.hidden=false;setAuthMode("register");authModal.querySelector("input").focus()}
+function openTaxiModal(mode="register"){authModal.hidden=false;setAuthMode(mode);(mode==="register"?registerForm:loginForm).querySelector("input").focus()}
 function closeTaxiModal(){authModal.hidden=true}
-$("#openTaxiAuth").addEventListener("click",openTaxiModal);$("#closeTaxiAuth").addEventListener("click",closeTaxiModal);authModal.querySelector("[data-close-taxi-modal]").addEventListener("click",closeTaxiModal);
+$("#openTaxiAuth").addEventListener("click",()=>openTaxiModal("register"));$("#openTaxiLogin").addEventListener("click",()=>openTaxiModal("login"));$("#closeTaxiAuth").addEventListener("click",closeTaxiModal);authModal.querySelector("[data-close-taxi-modal]").addEventListener("click",closeTaxiModal);
 document.querySelectorAll("[data-auth-mode]").forEach(b=>b.addEventListener("click",()=>setAuthMode(b.dataset.authMode)));
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!authModal.hidden)closeTaxiModal()});
 async function showTaxiDashboard(user){
