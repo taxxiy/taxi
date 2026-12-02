@@ -186,6 +186,7 @@
   .driver-cta h2 { margin: 0 0 4px; font-size: 20px; }
   .driver-cta p { margin: 0; color: #c4cad0; }
   .driver-cta .call { padding: 0 22px; height: 50px; font-size: 16px; }
+  .taxi-modal[hidden],#driverDashboard[hidden]{display:none!important}.taxi-modal{position:fixed;inset:0;z-index:1000;display:grid;place-items:center;padding:18px}.taxi-modal-backdrop{position:absolute;inset:0;background:rgba(0,0,0,.62);backdrop-filter:blur(9px)}.taxi-modal-card{position:relative;width:min(100%,440px);max-height:min(90vh,760px);overflow:auto;background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:22px;padding:26px;box-shadow:0 24px 80px rgba(0,0,0,.45)}.taxi-modal-card h2{margin:5px 0 16px;font-size:25px}.taxi-modal-close{position:absolute;right:14px;top:10px;border:0;background:transparent;color:var(--muted);font-size:30px;cursor:pointer}.taxi-auth-tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:4px;background:var(--surface-2);border-radius:12px;margin-bottom:16px}.taxi-auth-tabs button{border:0;background:transparent;border-radius:9px;padding:10px;cursor:pointer;color:var(--muted);font-weight:700}.taxi-auth-tabs button.active{background:var(--lime);color:var(--lime-ink)}.taxi-auth-form{display:grid;gap:12px}.taxi-auth-form .call{width:100%;margin-top:4px}.taxi-modal-card .f input,.taxi-modal-card .f textarea,.taxi-modal-card .f select,#driverDashboard .f input,#driverDashboard .f textarea{width:100%;min-height:46px;padding:11px 12px;border:1px solid var(--border);border-radius:11px;background:var(--surface-2);color:var(--text)}.taxi-modal-card .f{display:grid;gap:5px;font-weight:650}.taxi-modal-card #taxiAuthMessage{min-height:18px;margin:12px 0 0}
   footer { margin-top: auto; border-top: 1px solid var(--border); color: var(--muted); font-size: 14px; }
   footer .wrap { padding-top: 20px; padding-bottom: 28px; display: grid; gap: 8px; }
   footer nav { display: flex; gap: 16px; flex-wrap: wrap; }
@@ -244,20 +245,46 @@
     <div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div>
   </section>
 
-    <section class="panel" id="memberSignup" style="margin:22px 0 28px">
-    <div class="topline"><div><h2>Присоединяйтесь к Askino Taxi</h2><p class="muted">Создайте аккаунт пассажира или зарегистрируйтесь как водитель.</p></div><strong id="memberAuthState" class="muted">Регистрация</strong></div>
-    <form id="memberSignupForm" class="grid" style="margin-top:14px" onsubmit="return false">
-      <label class="f">Ваше имя<input name="display_name" required minlength="2" maxlength="80" autocomplete="name" placeholder="Как к вам обращаться"></label>
-      <label class="f">Телефон<input name="phone" maxlength="30" autocomplete="tel" placeholder="+7..."></label>
-      <label class="f">Электронная почта<input name="email" type="email" required autocomplete="email" placeholder="you@example.com"></label>
-      <label class="f">Пароль<input name="password" type="password" required minlength="8" autocomplete="new-password" placeholder="Не менее 8 символов"></label>
-      <label class="f full">Кто вы?
-        <select name="member_role" required><option value="passenger">Пассажир</option><option value="taxi_driver">Таксист</option></select>
-      </label>
-      <div class="f full"><button class="call" id="memberSignupSubmit" type="submit">Создать аккаунт</button><div class="muted" id="memberSignupMsg" role="status"></div></div>
+  <section class="driver-cta" id="driverCta">
+    <div><h2>Вы таксист?</h2><p id="ctaText">Создайте аккаунт и разместите объявление в каталоге Askino Taxi.</p></div>
+    <button class="call" id="openTaxiAuth" type="button">Я таксист</button>
+  </section>
+  <section class="panel" id="driverDashboard" hidden style="margin:0 0 28px;padding:22px;border:1px solid var(--border);border-radius:18px;background:var(--surface)">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><div><h2 style="margin:0 0 4px">Кабинет таксиста</h2><p class="muted" id="driverWelcome" style="margin:0">Ваше объявление публикуется автоматически.</p></div><button class="btn" id="taxiLogout" type="button">Выйти</button></div>
+    <form id="taxiListingForm" class="grid" style="margin-top:16px" onsubmit="return false">
+      <label class="f">Имя<input name="name" required maxlength="120"></label>
+      <label class="f">Телефон<input name="phone" required maxlength="40" placeholder="+7..."></label>
+      <label class="f">Автомобиль<input name="car_model" maxlength="120" placeholder="Марка и модель"></label>
+      <label class="f">Цвет автомобиля<input name="car_color" maxlength="60"></label>
+      <label class="f">Госномер<input name="plate_number" maxlength="30"></label>
+      <label class="f">Ссылка на фото<input name="photo_url" type="url" maxlength="500" placeholder="https://..."></label>
+      <label class="f full">Направления<input name="service_area" maxlength="250" placeholder="Аскино, Уфа, межгород..."></label>
+      <label class="f full">Описание<textarea name="description" rows="3" maxlength="1200" placeholder="Расскажите о поездках и услугах"></textarea></label>
+      <div class="f full"><button class="call" id="publishTaxiListing" type="submit">Опубликовать объявление</button><p class="muted" id="taxiListingMsg" role="status"></p></div>
     </form>
   </section>
-  <section class="driver-cta" id="driverCta" hidden>
+  <div class="taxi-modal" id="taxiAuthModal" hidden>
+    <div class="taxi-modal-backdrop" data-close-taxi-modal></div>
+    <section class="taxi-modal-card" role="dialog" aria-modal="true" aria-labelledby="taxiAuthTitle">
+      <button class="taxi-modal-close" id="closeTaxiAuth" type="button" aria-label="Закрыть">×</button>
+      <div class="eyebrow">ASKINO TAXI</div><h2 id="taxiAuthTitle">Кабинет таксиста</h2>
+      <div class="taxi-auth-tabs"><button type="button" class="active" data-auth-mode="register">Регистрация</button><button type="button" data-auth-mode="login">Войти</button></div>
+      <form id="taxiRegisterForm" class="taxi-auth-form" onsubmit="return false">
+        <label class="f">Ваше имя<input name="display_name" required minlength="2" maxlength="80" autocomplete="name" placeholder="Имя"></label>
+        <label class="f">Логин<input name="username" required minlength="3" maxlength="24" pattern="[A-Za-z0-9._-]{3,24}" autocomplete="username" placeholder="Придумайте логин"></label>
+        <label class="f">Пароль<input name="password" type="password" required minlength="8" maxlength="128" autocomplete="new-password" placeholder="Не менее 8 символов"></label>
+        <label class="f">Повторите пароль<input name="password_repeat" type="password" required minlength="8" maxlength="128" autocomplete="new-password" placeholder="Повторите пароль"></label>
+        <label class="f">Телефон <span class="muted">(необязательно)</span><input name="phone" maxlength="30" autocomplete="tel" placeholder="+7..."></label>
+        <button class="call" type="submit" id="taxiRegisterSubmit">Создать аккаунт</button>
+      </form>
+      <form id="taxiLoginForm" class="taxi-auth-form" hidden onsubmit="return false">
+        <label class="f">Логин<input name="username" required autocomplete="username" placeholder="Ваш логин"></label>
+        <label class="f">Пароль<input name="password" type="password" required autocomplete="current-password" placeholder="Ваш пароль"></label>
+        <button class="call" type="submit">Войти</button>
+      </form>
+      <p class="muted" id="taxiAuthMessage" role="status"></p>
+    </section>
+  </div>  <section class="driver-cta" id="driverCta" hidden>
     <div>
       <h2>Вы водитель такси?</h2>
       <p id="ctaText">Разместите объявление через Telegram-бота — регистрация по номеру телефона, без паролей.</p>
@@ -352,7 +379,50 @@ async function load(){
  state.drivers=data||[];render();
 }
 const q=$("#q"),search=$("#searchBox"),segments=document.querySelectorAll(".seg button");
-$("#memberSignupForm").addEventListener("submit",async e=>{e.preventDefault();const f=e.currentTarget,fd=new FormData(f),btn=$("#memberSignupSubmit"),msg=$("#memberSignupMsg");btn.disabled=true;msg.textContent="Создаём аккаунт…";const {data,error}=await db.auth.signUp({email:String(fd.get("email")).trim(),password:String(fd.get("password")) ,options:{data:{display_name:String(fd.get("display_name")).trim(),phone:String(fd.get("phone")).trim(),member_role:String(fd.get("member_role"))}}});btn.disabled=false;if(error){msg.textContent="Не удалось зарегистрироваться: "+error.message;return}msg.textContent=data.session?"Аккаунт создан! Вы можете пользоваться сервисом.":"Аккаунт создан. Проверьте почту и подтвердите адрес для завершения регистрации.";f.reset();});
+
+const authModal=$("#taxiAuthModal"),registerForm=$("#taxiRegisterForm"),loginForm=$("#taxiLoginForm"),authMessage=$("#taxiAuthMessage"),dashboard=$("#driverDashboard"),listingForm=$("#taxiListingForm");
+let currentTaxiUser=null,currentListingId=null;
+const loginEmail=name=>String(name||"").trim().toLowerCase()+"@accounts.askino-taxi.com";
+function setAuthMode(mode){const isRegister=mode==="register";registerForm.hidden=!isRegister;loginForm.hidden=isRegister;document.querySelectorAll("[data-auth-mode]").forEach(b=>b.classList.toggle("active",b.dataset.authMode===mode));$("#taxiAuthTitle").textContent=isRegister?"Регистрация таксиста":"Вход для таксиста";authMessage.textContent=""}
+function openTaxiModal(){authModal.hidden=false;setAuthMode("register");authModal.querySelector("input").focus()}
+function closeTaxiModal(){authModal.hidden=true}
+$("#openTaxiAuth").addEventListener("click",openTaxiModal);$("#closeTaxiAuth").addEventListener("click",closeTaxiModal);authModal.querySelector("[data-close-taxi-modal]").addEventListener("click",closeTaxiModal);
+document.querySelectorAll("[data-auth-mode]").forEach(b=>b.addEventListener("click",()=>setAuthMode(b.dataset.authMode)));
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!authModal.hidden)closeTaxiModal()});
+async function showTaxiDashboard(user){
+ currentTaxiUser=user;
+ const {data:profile,error:profileError}=await db.from("member_profiles").select("role,display_name,phone,is_banned").eq("user_id",user.id).maybeSingle();
+ if(profileError||!profile||profile.role!=="taxi_driver"||profile.is_banned){await db.auth.signOut();currentTaxiUser=null;authMessage.textContent=profile?.is_banned?"Ваш аккаунт заблокирован.":"Нет доступа к кабинету таксиста.";return}
+ dashboard.hidden=false;$("#driverCta").hidden=true;$("#driverWelcome").textContent="Здравствуйте, "+(profile.display_name||"водитель")+". Изменения публикуются сразу.";
+ const {data:listing,error}=await db.from("drivers").select("*").eq("owner_user_id",user.id).maybeSingle();
+ if(error){$("#taxiListingMsg").textContent="Не удалось загрузить объявление: "+error.message;return}
+ listingForm.reset();currentListingId=listing?.id||null;
+ for(const key of ["name","phone","car_model","car_color","plate_number","photo_url","service_area","description"])listingForm.elements[key].value=listing?.[key]|| (key==="name"?profile.display_name||"":key==="phone"?profile.phone||"":"");
+ $("#publishTaxiListing").textContent=listing?"Сохранить изменения":"Опубликовать объявление";
+}
+async function handleAuthSession(session){if(!session){currentTaxiUser=null;dashboard.hidden=true;$("#driverCta").hidden=false;return}await showTaxiDashboard(session.user)}
+registerForm.addEventListener("submit",async e=>{
+ e.preventDefault();const fd=new FormData(registerForm),password=String(fd.get("password")),repeat=String(fd.get("password_repeat")),username=String(fd.get("username")).trim().toLowerCase();
+ if(password!==repeat){authMessage.textContent="Пароли не совпадают.";return}
+ const btn=$("#taxiRegisterSubmit");btn.disabled=true;authMessage.textContent="Создаём аккаунт…";
+ const {data,error}=await db.functions.invoke("taxi-register",{body:{username,password,display_name:String(fd.get("display_name")).trim(),phone:String(fd.get("phone")).trim()}});
+ btn.disabled=false;if(error||data?.error){authMessage.textContent="Ошибка регистрации: "+(data?.error||error?.message||"попробуйте ещё раз");return}
+ const {error:loginError}=await db.auth.signInWithPassword({email:loginEmail(username),password});
+ if(loginError){authMessage.textContent="Аккаунт создан. Теперь войдите по логину и паролю.";setAuthMode("login");loginForm.elements.username.value=username;return}
+ closeTaxiModal();registerForm.reset();
+});
+loginForm.addEventListener("submit",async e=>{e.preventDefault();const fd=new FormData(loginForm),username=String(fd.get("username")).trim().toLowerCase();authMessage.textContent="Входим…";const {error}=await db.auth.signInWithPassword({email:loginEmail(username),password:String(fd.get("password"))});if(error){authMessage.textContent="Неверный логин или пароль.";return}closeTaxiModal();loginForm.reset()});
+listingForm.addEventListener("submit",async e=>{
+ e.preventDefault();if(!currentTaxiUser)return;const fd=new FormData(listingForm),record={owner_user_id:currentTaxiUser.id,name:String(fd.get("name")).trim(),phone:String(fd.get("phone")).trim(),car_model:String(fd.get("car_model")).trim()||null,car_color:String(fd.get("car_color")).trim()||null,plate_number:String(fd.get("plate_number")).trim()||null,photo_url:String(fd.get("photo_url")).trim()||null,service_area:String(fd.get("service_area")).trim()||null,description:String(fd.get("description")).trim()||null,is_active:true,sort_order:0};
+ const btn=$("#publishTaxiListing");btn.disabled=true;$("#taxiListingMsg").textContent="Публикуем…";
+ const result=currentListingId?await db.from("drivers").update(record).eq("id",currentListingId).select("id").single():await db.from("drivers").insert(record).select("id").single();
+ btn.disabled=false;if(result.error){$("#taxiListingMsg").textContent="Не удалось опубликовать: "+result.error.message;return}
+ currentListingId=result.data.id;btn.textContent="Сохранить изменения";$("#taxiListingMsg").textContent="Опубликовано! Объявление уже видно в каталоге.";await load();
+});
+$("#taxiLogout").addEventListener("click",async()=>{await db.auth.signOut();currentTaxiUser=null;dashboard.hidden=true;$("#driverCta").hidden=false;});
+db.auth.onAuthStateChange((_event,session)=>{setTimeout(()=>handleAuthSession(session),0)});
+db.auth.getSession().then(({data})=>{if(data.session)handleAuthSession(data.session)});
+
 function sync(){segments.forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.type===state.type)));search.classList.toggle("has-value",!!q.value)}
 q.addEventListener("input",()=>{state.q=q.value.slice(0,64);sync();render()});
 $("#clearQ").addEventListener("click",()=>{q.value="";state.q="";sync();render();q.focus()});
