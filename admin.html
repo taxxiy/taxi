@@ -40,6 +40,11 @@
   <article class="stat-card"><span>Скрыто</span><strong id="hiddenStat">0</strong><small>Не показываются на сайте</small></article>
   <article class="stat-card online-stat"><span><i class="live-dot"></i> Сейчас на сайте</span><strong id="onlineNow">—</strong><small id="onlineStatus">Подключение к счётчику…</small></article>
  </div>
+ <section class="panel" id="membersPanel">
+  <div class="editor-heading"><div><span class="eyebrow">ПОЛЬЗОВАТЕЛИ</span><h2>Участники сайта <span class="status" id="memberCount">0</span></h2><p class="muted">Пассажиры и зарегистрированные таксисты. Блокировка запрещает вход в аккаунт.</p></div><button class="btn" id="refreshMembers" type="button">↻ Обновить</button></div>
+  <div class="toolbar"><input id="memberSearch" type="search" placeholder="Поиск по имени, почте или телефону"><select id="memberRoleFilter" class="btn"><option value="all">Все роли</option><option value="taxi_driver">Таксисты</option><option value="passenger">Пассажиры</option></select></div>
+  <div id="memberList" aria-live="polite"><p class="muted">Загрузка участников…</p></div>
+ </section>
  <section class="panel editor-panel"><div class="editor-heading"><div><span class="eyebrow">КАТАЛОГ</span><h2 id="formTitle">Добавить водителя</h2><p class="muted">Заполни данные — и сохрани объявление.</p></div><span class="free-tag">БЕСПЛАТНО</span></div>
  <form id="driverForm" class="grid" onsubmit="return false">
  <input type="hidden" name="id">
@@ -74,15 +79,44 @@ function updateStats(){const total=rows.length,active=rows.filter(d=>d.is_active
 function draw(){const q=$("#filter").value.trim().toLocaleLowerCase("ru"),list=$("#list");list.textContent="";const found=rows.filter(d=>{const matches=[d.name,d.phone,d.car_model,d.plate_number].join(" ").toLocaleLowerCase("ru").includes(q);return matches&&(currentFilter==="all"||(currentFilter==="active"&&d.is_active)||(currentFilter==="hidden"&&!d.is_active))});if(!found.length){list.textContent=q||currentFilter!=="all"?"Ничего не найдено.":"Объявлений пока нет.";return}for(const d of found){const item=document.createElement("article");item.className="driver";const main=document.createElement("main"),title=document.createElement("strong");title.textContent=d.name;main.append(title);const detail=document.createElement("div");detail.className="muted";detail.textContent=[d.phone,d.car_model,d.car_color,d.service_area].filter(Boolean).join(" · ");main.append(detail);const state=document.createElement("span");state.className="status";state.textContent=d.is_active?"Опубликован":"Скрыт";main.append(state);const actions=document.createElement("div");actions.className="actions";const e=document.createElement("button");e.className="btn";e.textContent="Изменить";e.onclick=()=>edit(d);const toggle=document.createElement("button");toggle.className="btn";toggle.textContent=d.is_active?"Скрыть":"Опубликовать";toggle.onclick=()=>setActive(d);const del=document.createElement("button");del.className="btn danger";del.textContent="Удалить";del.onclick=()=>remove(d);actions.append(e,toggle,del);main.append(actions);item.append(main);list.append(item)}}
 async function load(){const {data,error}=await db.from("drivers").select("*").order("sort_order").order("created_at",{ascending:false});if(error){$("#list").textContent="Ошибка загрузки: "+error.message;return}rows=data||[];updateStats();draw()}
 
+
+let memberRows=[];
+async function loadMembers(){
+ const box=$("#memberList");box.textContent="Загружаю участников…";
+ const {data,error}=await db.from("member_profiles").select("user_id,role,display_name,phone,email,driver_id,created_at").order("created_at",{ascending:false});
+ if(error){box.textContent="Ошибка загрузки участников: "+error.message;return}
+ memberRows=data||[];$("#memberCount").textContent=String(memberRows.length);drawMembers();
+}
+function drawMembers(){
+ const box=$("#memberList");box.textContent="";
+ const q=$("#memberSearch").value.trim().toLocaleLowerCase("ru"),role=$("#memberRoleFilter").value;
+ const found=memberRows.filter(m=>(role==="all"||m.role===role)&&[m.display_name,m.email,m.phone].join(" ").toLocaleLowerCase("ru").includes(q));
+ if(!found.length){box.append(Object.assign(document.createElement("p"),{className:"muted",textContent:"Участники не найдены."}));return}
+ for(const m of found){
+  const item=document.createElement("article");item.className="driver";
+  const main=document.createElement("main"),title=document.createElement("strong");title.textContent=m.display_name||"Без имени";main.append(title);
+  const info=document.createElement("div");info.className="muted";info.textContent=[m.email,m.phone,new Date(m.created_at).toLocaleDateString("ru-RU")].filter(Boolean).join(" · ");main.append(info);
+  const role=document.createElement("span");role.className="status";role.textContent=m.role==="taxi_driver"?"🚕 Таксист":"👤 Пассажир";main.append(role);
+  if(m.driver_id){const linked=document.createElement("span");linked.className="muted";linked.textContent=" · Связано с объявлением";main.append(linked)}
+  const actions=document.createElement("div");actions.className="actions";
+  const roleSelect=document.createElement("select");roleSelect.className="btn";roleSelect.innerHTML='<option value="passenger">Пассажир</option><option value="taxi_driver">Таксист</option>';roleSelect.value=m.role;
+  roleSelect.addEventListener("change",async()=>{const {error}=await db.from("member_profiles").update({role:roleSelect.value,updated_at:new Date().toISOString()}).eq("user_id",m.user_id);if(error){alert("Не удалось изменить роль: "+error.message);roleSelect.value=m.role}else{m.role=roleSelect.value;drawMembers()}});
+  const ban=document.createElement("button");ban.className="btn "+(m.banned_until&&new Date(m.banned_until)>new Date()?"primary":"danger");ban.textContent=m.banned_until&&new Date(m.banned_until)>new Date()?"Разблокировать":"Заблокировать";
+  ban.onclick=async()=>{const action=ban.textContent==="Заблокировать"?"ban":"unban";if(!confirm((action==="ban"?"Заблокировать":"Разблокировать")+" аккаунт "+(m.email||m.display_name)+"?"))return;ban.disabled=true;const {data:{session}}=await db.auth.getSession();const {data,error}=await db.functions.invoke("manage-member-ban",{body:{user_id:m.user_id,action},headers:{Authorization:"Bearer "+session.access_token}});ban.disabled=false;if(error||data?.error){alert("Не удалось выполнить действие: "+(data?.error||error?.message));return}await loadMembers()};
+  actions.append(roleSelect,ban);main.append(actions);item.append(main);box.append(item);
+ }
+}
+$("#refreshMembers").addEventListener("click",loadMembers);$("#memberSearch").addEventListener("input",drawMembers);$("#memberRoleFilter").addEventListener("change",drawMembers);
+
 async function loadOnlineBoost(){const {data,error}=await db.from("site_settings").select("online_boost").eq("id",1).single();if(error){$("#boostStatus").textContent="Не удалось загрузить настройку";return}$("#onlineBoost").value=String(data.online_boost??0)}
 $("#saveOnlineBoost").addEventListener("click",async()=>{const value=Math.max(0,Math.min(10000,Math.floor(Number($("#onlineBoost").value)||0)));$("#boostStatus").textContent="Сохраняю…";const {error}=await db.from("site_settings").update({online_boost:value,updated_at:new Date().toISOString()}).eq("id",1);$("#boostStatus").textContent=error?"Ошибка сохранения":"Сохранено";if(error)alert("Не удалось сохранить добавку: "+error.message);else $("#onlineBoost").value=String(value)});
 async function checkAdmin(){const {data:{user}}=await db.auth.getUser();if(!user)return false;const {data,error}=await db.from("admin_users").select("user_id").eq("user_id",user.id).maybeSingle();if(error||!data){await db.auth.signOut();return false}return true}
-$("#loginForm").addEventListener("submit",async e=>{e.preventDefault();e.stopPropagation();$("#loginErr").textContent="Выполняется вход…";const fd=new FormData(e.currentTarget);const {error}=await db.auth.signInWithPassword({email:fd.get("email"),password:fd.get("password")});if(error){$("#loginErr").textContent="Ошибка входа: "+error.message;return}if(!await checkAdmin()){$("#loginErr").textContent="У этой учётной записи нет прав администратора.";return}$("#login").classList.add("hidden");$("#app").classList.remove("hidden");startOnlineCounter();await Promise.all([load(),loadOnlineBoost()])});
+$("#loginForm").addEventListener("submit",async e=>{e.preventDefault();e.stopPropagation();$("#loginErr").textContent="Выполняется вход…";const fd=new FormData(e.currentTarget);const {error}=await db.auth.signInWithPassword({email:fd.get("email"),password:fd.get("password")});if(error){$("#loginErr").textContent="Ошибка входа: "+error.message;return}if(!await checkAdmin()){$("#loginErr").textContent="У этой учётной записи нет прав администратора.";return}$("#login").classList.add("hidden");$("#app").classList.remove("hidden");startOnlineCounter();await Promise.all([load(),loadOnlineBoost(),loadMembers()])});
 form.addEventListener("submit",async e=>{e.preventDefault();$("#formErr").textContent="";const fd=new FormData(form),id=fd.get("id");const record={name:fd.get("name").trim(),phone:fd.get("phone").trim(),car_model:fd.get("car_model").trim()||null,car_color:fd.get("car_color").trim()||null,plate_number:fd.get("plate_number").trim()||null,photo_url:fd.get("photo_url").trim()||null,service_area:fd.get("service_area").trim()||null,description:fd.get("description").trim()||null,sort_order:Number(fd.get("sort_order"))||0,is_active:fd.get("is_active")==="true"};const result=id?await db.from("drivers").update(record).eq("id",id):await db.from("drivers").insert(record);if(result.error){$("#formErr").textContent="Не удалось сохранить: "+result.error.message;return}reset();await load()});
 async function setActive(d){const {error}=await db.from("drivers").update({is_active:!d.is_active}).eq("id",d.id);if(error)alert("Ошибка: "+error.message);else await load()}
 async function remove(d){if(!confirm("Удалить объявление водителя «"+d.name+"»?"))return;const {error}=await db.from("drivers").delete().eq("id",d.id);if(error)alert("Ошибка: "+error.message);else{if(form.elements.id.value===d.id)reset();await load()}}
 $("#cancel").onclick=reset;$("#filter").oninput=draw;
 $("#newDriver").onclick=()=>{reset();$("#formTitle").textContent="Добавить водителя";document.querySelector(".editor-panel").scrollIntoView({behavior:"smooth",block:"start"});form.elements.name.focus()};
 document.querySelectorAll(".filter-tab").forEach(b=>b.addEventListener("click",()=>{currentFilter=b.dataset.filter;document.querySelectorAll(".filter-tab").forEach(x=>x.classList.toggle("active",x===b));draw()}));$("#logout").onclick=async()=>{await stopOnlineCounter();await db.auth.signOut();$("#app").classList.add("hidden");$("#login").classList.remove("hidden")};$("#theme").onclick=()=>{const t=document.documentElement.dataset.theme==="dark"?"light":"dark";document.documentElement.dataset.theme=t;try{localStorage.setItem("askino-admin-theme",t)}catch(e){}};
-db.auth.getSession().then(async({data})=>{if(data.session&&await checkAdmin()){$("#login").classList.add("hidden");$("#app").classList.remove("hidden");startOnlineCounter();load();loadOnlineBoost()}});
+db.auth.getSession().then(async({data})=>{if(data.session&&await checkAdmin()){$("#login").classList.add("hidden");$("#app").classList.remove("hidden");startOnlineCounter();load();loadOnlineBoost();loadMembers()}});
 </script></body></html>
