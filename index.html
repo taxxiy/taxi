@@ -420,6 +420,7 @@ async function load(){
  state.drivers=data||[];render();
 }
 const q=$("#q"),search=$("#searchBox"),segments=document.querySelectorAll(".seg button");
+setInterval(render,30000);
 
 const authModal=$("#taxiAuthModal"),registerForm=$("#taxiRegisterForm"),loginForm=$("#taxiLoginForm"),authMessage=$("#taxiAuthMessage"),dashboard=$("#driverDashboard"),listingForm=$("#taxiListingForm");
 let currentTaxiUser=null,currentListingId=null;
