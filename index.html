@@ -421,7 +421,7 @@ async function showTaxiDashboard(user){
  const {data:listing,error}=await db.from("drivers").select("*").eq("owner_user_id",user.id).maybeSingle();
  if(error){$("#taxiListingMsg").textContent="Не удалось загрузить объявление: "+error.message;return}
  listingForm.reset();currentListingId=listing?.id||null;$("#driverCtaTitle").textContent="Ваше объявление";$("#driverCtaText").textContent=listing?"Ваше объявление уже опубликовано. Вы можете изменить его данные.":"Создайте объявление, чтобы пассажиры могли найти вас в каталоге.";$("#createTaxiListing").textContent=listing?"Редактировать объявление":"Выложить объявление";
- for(const key of ["name","phone","car_model","car_color","plate_number","photo_url","service_area","description"])listingForm.elements[key].value=listing?.[key]|| (key==="name"?profile.display_name||"":key==="phone"?profile.phone||"":"");
+ for(const key of ["name","phone","car_model","car_color","plate_number","photo_url","service_area","description"])listingForm.elements[key].value=listing?.[key]|| (key==="name"?"":key==="phone"?profile.phone||"":"");
  $("#publishTaxiListing").textContent=listing?"Сохранить изменения":"Опубликовать объявление";
 }
 async function handleAuthSession(session){
@@ -448,7 +448,7 @@ function translateAuthError(raw){const s=String(raw||"").toLowerCase();if(s.incl
 });
 loginForm.addEventListener("submit",async e=>{e.preventDefault();const fd=new FormData(loginForm),username=String(fd.get("username")).trim().toLowerCase();if(!/^[a-z]{3,24}$/.test(username)){authMessage.textContent="Логин должен содержать только английские буквы, минимум 3 символа.";return}authMessage.textContent="Входим…";const {error}=await db.auth.signInWithPassword({email:loginEmail(username),password:String(fd.get("password"))});if(error){authMessage.textContent=translateAuthError(error.message);return}closeTaxiModal();loginForm.reset()});
 listingForm.addEventListener("submit",async e=>{
- e.preventDefault();if(!currentTaxiUser)return;const fd=new FormData(listingForm),record={owner_user_id:currentTaxiUser.id,name:String(fd.get("name")).trim()||(String(currentTaxiUser.user_metadata?.display_name||"").trim()||"Водитель"),phone:String(fd.get("phone")).trim(),car_model:String(fd.get("car_model")).trim()||null,car_color:String(fd.get("car_color")).trim()||null,plate_number:String(fd.get("plate_number")).trim()||null,photo_url:String(fd.get("photo_url")).trim()||null,service_area:String(fd.get("service_area")).trim()||null,description:String(fd.get("description")).trim()||null,is_active:true,sort_order:0};
+ e.preventDefault();if(!currentTaxiUser)return;const fd=new FormData(listingForm),record={owner_user_id:currentTaxiUser.id,name:String(fd.get("name")).trim()||"Без имени",phone:String(fd.get("phone")).trim(),car_model:String(fd.get("car_model")).trim()||null,car_color:String(fd.get("car_color")).trim()||null,plate_number:String(fd.get("plate_number")).trim()||null,photo_url:String(fd.get("photo_url")).trim()||null,service_area:String(fd.get("service_area")).trim()||null,description:String(fd.get("description")).trim()||null,is_active:true,sort_order:0};
  const btn=$("#publishTaxiListing");btn.disabled=true;$("#taxiListingMsg").textContent="Публикуем…";
  const result=currentListingId?await db.from("drivers").update(record).eq("id",currentListingId).select("id").single():await db.from("drivers").insert(record).select("id").single();
  btn.disabled=false;if(result.error){$("#taxiListingMsg").textContent="Не удалось опубликовать: "+result.error.message;return}
