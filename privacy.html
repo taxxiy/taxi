@@ -31,8 +31,9 @@
 <main class="wrap">
 <article>
   <h1>Политика обработки персональных данных</h1>
+  <p class="warn">Внимание: текст политики требует проверки владельцем сервиса. Избранное, случайный идентификатор и выбранные оценки сохраняются в браузере. Оценки и отправленные отзывы передаются в базу сервиса; отзывы публикуются после проверки. Некоторые сведения ниже могут не соответствовать текущей работе сайта; перед публикацией уточните данные оператора, способы обработки данных и фактические механизмы согласия.</p>
   <p class="muted">Редакция от 1 декабря 2026 г. Версии текстов согласий: <span id="versions">pd-1.0-2026-12-01, phone-1.0-2026-12-01</span>.</p>
-  <p class="warn" id="opWarn" hidden>Сведения об операторе не заполнены администратором сервиса.</p>
+  <p class="warn" id="opWarn">Сведения об операторе не заполнены администратором сервиса.</p>
 
   <h2>1. Оператор</h2>
   <p>Оператор персональных данных — <span id="opName">владелец сервиса Askino Taxi</span><span id="opInn"></span>. Контакт для обращений по вопросам персональных данных: <span id="opContact">указан в Telegram-боте в разделе «Помощь»</span>.</p>
@@ -83,7 +84,7 @@
     if (op.name) document.getElementById("opName").textContent = op.name;
     if (op.inn) document.getElementById("opInn").textContent = ", ИНН " + op.inn;
     if (op.contact) document.getElementById("opContact").textContent = op.contact;
-    if (!op.name || !op.contact) document.getElementById("opWarn").hidden = false;
+    document.getElementById("opWarn").hidden = !!(op.name && op.contact);
     if (c.consent_versions) document.getElementById("versions").textContent = c.consent_versions.pd + ", " + c.consent_versions.phone;
   }).catch(function () {});
 })();

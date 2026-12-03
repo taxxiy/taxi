@@ -12,7 +12,7 @@
 <script>
   (function () {
     try {
-      var t = "dark";
+      var t = localStorage.getItem("askino-theme") || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
       document.documentElement.setAttribute("data-theme", t);
     } catch (e) {}
   })();
@@ -200,7 +200,19 @@
     .grid { grid-template-columns: 1fr; }
     .hero { padding-bottom: 76px; }
   }
-</style>
+
+  @media (max-width: 420px) { .hero h1 { overflow-wrap: anywhere; } .card, .driver-cta, .taxi-modal-card { min-width: 0; } .phone, .row, .descr { overflow-wrap: anywhere; } }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; } }
+
+.rating { margin: 12px 0; padding: 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface-2); }
+.rating-summary { display: flex; align-items: center; gap: 7px; font-weight: 700; }
+.rating-summary .star { color: #d69a00; font-size: 20px; }
+.rating-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; margin-top: 4px; }
+.rating-actions button { background: transparent; border: 0; color: var(--muted); cursor: pointer; font-size: 26px; line-height: 1; padding: 5px; min-width: 38px; }
+.rating-actions button:hover, .rating-actions button:focus-visible, .rating-actions button.selected { color: #d69a00; }
+.rating-actions button:disabled { opacity: .55; cursor: wait; }
+.rating-note { margin: 4px 0 0; font-size: 12px; color: var(--muted); }
+.extra-filters {display:flex;gap:8px;flex-wrap:wrap;margin:0 0 18px}.extra-filters button,.card-tools button,.review-toggle {border:1px solid var(--border);border-radius:11px;background:var(--surface);color:var(--text);padding:9px 12px;cursor:pointer}.extra-filters button[aria-pressed=true],.card-tools button[aria-pressed=true] {border-color:var(--lime);color:var(--text);background:var(--surface-2)}.card-tools {display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.card-tools button {flex:1}.review-box {margin-top:12px;padding-top:12px;border-top:1px solid var(--border)}.review-box p {white-space:pre-wrap;overflow-wrap:anywhere}.review-box textarea {width:100%;min-height:75px;background:var(--bg);color:var(--text);border:1px solid var(--border);border-radius:10px;padding:10px;font:inherit}.review-box button {margin-top:8px}.review-note {color:var(--muted);font-size:12px}.listing-options {grid-column:1/-1;display:flex;flex-wrap:wrap;gap:14px}.preview-box {grid-column:1/-1;max-width:420px} .preview-box .card {height:auto}</style>
 </head>
 <body>
 <header class="top">
@@ -239,6 +251,7 @@
       <button type="button" data-type="intercity" aria-pressed="false">Межгород</button>
     </div>
   </form>
+  <div class="extra-filters" aria-label="Дополнительные фильтры"><button type="button" id="favoriteFilter" aria-pressed="false">♡ Избранные</button><button type="button" data-feature="child_seat" aria-pressed="false">Детское кресло</button><button type="button" data-feature="pets" aria-pressed="false">Можно с животными</button><button type="button" data-feature="luggage" aria-pressed="false">Багаж</button></div>
   <section class="driver-cta" id="driverCta">
     <div><h2 id="driverCtaTitle">Вы таксист?</h2><p id="driverCtaText">Зарегистрируйтесь или войдите, чтобы разместить своё объявление в каталоге Askino Taxi.</p></div>
     <div class="driver-cta-actions" id="driverGuestActions"><button class="call" id="openTaxiAuth" type="button">Зарегистрироваться</button><button class="call secondary" id="openTaxiLogin" type="button">Войти</button></div>
@@ -246,7 +259,7 @@
   </section>
   <div class="meta-line">
     <span id="count" aria-live="polite">Загрузка…</span>
-    <span class="meta-hint">Свободные водители показаны первыми</span>
+    <span class="meta-hint">Показаны объявления в рабочее время водителей</span>
   </div>
 
   <section class="grid" id="grid" aria-label="Водители" aria-busy="true">
@@ -268,6 +281,9 @@
       <label class="f">Рабочее время до<input name="available_until" type="time" required value="23:59"></label>
       <label class="f full">Направления<input name="service_area" required maxlength="250" placeholder="Аскино, межгород"></label>
       <label class="f full">Описание<textarea name="description" rows="3" maxlength="1200" placeholder="Расскажите о поездках и услугах"></textarea></label>
+      <label class="f full">Статус<select name="availability_status"><option value="available">Принимаю заказы</option><option value="busy">Временно занят</option></select></label>
+      <div class="listing-options"><label><input type="checkbox" name="child_seat"> Детское кресло</label><label><input type="checkbox" name="pets"> Можно с животными</label><label><input type="checkbox" name="luggage"> Место для багажа</label></div>
+      <div class="f full"><button class="btn" type="button" id="previewListing">Предпросмотр карточки</button></div><div class="preview-box" id="listingPreview" hidden></div>
       <div class="f full"><button class="call" id="publishTaxiListing" type="submit">Опубликовать объявление</button><p class="muted" id="taxiListingMsg" role="status"></p></div>
     </form>
   </section>
@@ -326,12 +342,14 @@
   </article>
 </template>
 
+<script>window.setTimeout(function(){var g=document.getElementById("grid");if(g && g.getAttribute("aria-busy")==="true" && !window.askinoStarted){g.setAttribute("aria-busy","false");document.getElementById("count").textContent="Ошибка загрузки";g.innerHTML="<div class=state><h2>Не удалось загрузить каталог</h2><p>Проверьте подключение к интернету и обновите страницу.</p><button type=button class=call onclick=location.reload()>Обновить страницу</button></div>"}},12000)</script>
 <script type="module">
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.95.0/+esm";
 (function () {
 "use strict";
+window.askinoStarted=true;
 const db=createClient("https://dkpezfzspltlywnarfiv.supabase.co","sb_publishable_ScN9asgxl4kDKEesHcQ8Jg_sn9oNoNo");
-const $=s=>document.querySelector(s), state={q:"",type:"all",drivers:[]};
+const $=s=>document.querySelector(s), state={q:"",type:"all",drivers:[],loaded:false,ratings:{},ratingsAvailable:false,reviews:{},reviewsAvailable:false,favoritesOnly:false,features:new Set(),driverId:new URLSearchParams(location.search).get("driver")||""};
 const el=(tag,cls,txt)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(txt!=null)n.textContent=txt;return n};
 const initials=n=>String(n||"?").trim().split(/\s+/).slice(0,2).map(x=>x[0]||"").join("").toUpperCase();
 const tel=p=>{const x=String(p||"").replace(/[^\d+]/g,"");return x.length>=7?"tel:"+x:""};
@@ -344,23 +362,55 @@ function copyPhoneFallback(value){
  try{document.execCommand("copy")}catch(_){}
  field.remove();
 }
-function card(d){
+function ratingWord(n){return n%10===1&&n%100!==11?"оценка":n%10>=2&&n%10<=4&&(n%100<12||n%100>14)?"оценки":"оценок"}
+function ratingToken(){
+ try {let token=localStorage.getItem("askino-rating-token");if(!token){if(!globalThis.crypto?.randomUUID)return null;token=crypto.randomUUID();localStorage.setItem("askino-rating-token",token)}return token}catch(_){return null}
+}
+async function loadRatings(){
+ const {data,error}=await db.rpc("get_driver_ratings");
+ if(error){state.ratingsAvailable=false;return}
+ state.ratings={};for(const item of data||[])state.ratings[String(item.driver_id)]=item;
+ state.ratingsAvailable=true;if(state.loaded)render();
+}
+function ratingCard(d){
+ const box=el("section","rating");box.setAttribute("aria-label","Рейтинг водителя");
+ const info=state.ratings[String(d.id)],count=Number(info?.rating_count||0),summary=el("div","rating-summary");
+ summary.append(el("span","star","★"),el("span","",count?Number(info.rating_avg).toFixed(1)+" · "+count+" "+ratingWord(count):"Пока нет оценок"));box.append(summary);
+ const actions=el("div","rating-actions");actions.setAttribute("role","group");actions.setAttribute("aria-label","Оценить водителя от одной до пяти звёзд");
+ const note=el("p","rating-note","Оцените поездку: от 1 до 5 звёзд. Одна оценка на браузер.");let saved=0;
+ try{saved=Number(localStorage.getItem("askino-rating-"+d.id)||0)}catch(_){}
+ for(let score=1;score<=5;score++){
+  const button=el("button",score<=saved?"selected":"","★");button.type="button";button.setAttribute("aria-label","Поставить "+score+" из 5");
+  button.addEventListener("click",async()=>{
+   const token=ratingToken();if(!token){note.textContent="Не удалось сохранить оценку: разрешите хранение данных в браузере и откройте сайт по HTTPS.";return}
+   actions.querySelectorAll("button").forEach(b=>b.disabled=true);note.textContent="Сохраняем оценку…";
+   try{const {error}=await db.rpc("rate_driver",{p_driver_id:String(d.id),p_voter_token:token,p_rating:score});if(error)throw error;
+    try{localStorage.setItem("askino-rating-"+d.id,String(score))}catch(_){}await loadRatings();
+   }catch(_){note.textContent="Не удалось сохранить оценку. Попробуйте ещё раз.";actions.querySelectorAll("button").forEach(b=>b.disabled=false)}
+  });actions.append(button);
+ }
+ box.append(actions,note);return box;
+}
+function card(d,preview=false){
  const n=$("#tplCard").content.firstElementChild.cloneNode(true),slot=n.querySelector(".avatar-slot"),p=photo(d.photo_url);
  if(p){const im=el("img","avatar");im.src=p;im.alt="Фото: "+d.name;im.loading="lazy";im.onerror=()=>im.replaceWith(el("div","avatar initials",initials(d.name)));slot.replaceWith(im)}
  else slot.replaceWith(el("div","avatar initials",initials(d.name)));
  n.querySelector(".name").textContent=d.name||"Водитель";
  n.querySelector(".car").textContent=[d.car_model,d.car_color].filter(Boolean).join(", ")||"Автомобиль не указан";
- const badges=n.querySelector(".badges");badges.append(el("span","badge free","Принимает заказы"));
+ const badges=n.querySelector(".badges");badges.append(el("span",d.availability_status==="busy"?"badge":"badge free",d.availability_status==="busy"?"Временно занят":"Принимает заказы"));
+ for(const [key,label] of [["child_seat","Детское кресло"],["pets","С животными"],["luggage","Багаж"]])if(d[key])badges.append(el("span","badge",label));
  if(d.service_area)badges.append(el("span","badge",d.service_area));
  if(d.plate_number)badges.append(el("span","plate",d.plate_number));
- const rows=n.querySelector(".rows");if(d.service_area)rows.append(el("div","row","Направление: "+d.service_area));else rows.remove();
+ const rows=n.querySelector(".rows");if(d.service_area)rows.append(el("div","row","Направление: "+d.service_area));
  if(d.available_from&&d.available_until)rows.append(el("div","row","Время работы: "+String(d.available_from).slice(0,5)+"–"+String(d.available_until).slice(0,5)));
+ if(!rows.children.length) rows.remove();
  const desc=n.querySelector(".descr"),more=n.querySelector(".more");
  if(d.description){desc.textContent=d.description;if(d.description.length>140||d.description.split("\n").length>3){more.hidden=false;more.onclick=()=>{const c=desc.classList.toggle("clamped");more.textContent=c?"Показать полностью":"Свернуть"}}else desc.classList.remove("clamped")}else{desc.remove();more.remove()}
+ if(!preview&&state.ratingsAvailable)n.querySelector(".card-foot").before(ratingCard(d));
  n.querySelector(".phone").textContent=d.phone||"";
  const h=tel(d.phone);
  if(h){
-  const call=Object.assign(el("a","call","Позвонить"),{href:h,title:"Номер скопируется, затем откроется приложение телефона"});
+  const call=Object.assign(el("a","call","Позвонить"),{href:h,title:"Позвонить водителю"});
   let copiedLabelTimer;
   call.addEventListener("click",()=>{
    const number=String(d.phone||"").trim();
@@ -376,9 +426,18 @@ function card(d){
   });
   n.querySelector(".card-foot").append(call);
  }else n.querySelector(".card-foot").append(el("span","call","Телефон не указан"));
+ if(!preview){
+  const tools=el("div","card-tools"),favorite=el("button","",favorites.has(String(d.id))?"♥ В избранном":"♡ В избранное");favorite.type="button";favorite.setAttribute("aria-pressed",String(favorites.has(String(d.id))));favorite.onclick=()=>{const id=String(d.id);favorites.has(id)?favorites.delete(id):favorites.add(id);try{localStorage.setItem("askino-favorites",JSON.stringify([...favorites]));render()}catch(_){alert("Не удалось сохранить избранное в браузере.")}};tools.append(favorite);
+  const share=el("button","","Поделиться");share.type="button";share.onclick=async()=>{if(!/^https?:$/.test(location.protocol)){alert("Ссылка для отправки появится после размещения сайта в интернете.");return}const url=new URL(location.href);url.search="";url.searchParams.set("driver",d.id);try{if(navigator.share)await navigator.share({title:d.name||"Водитель Askino Taxi",url:url.href});else if(navigator.clipboard){await navigator.clipboard.writeText(url.href);share.textContent="Ссылка скопирована"}else prompt("Скопируйте ссылку",url.href)}catch(e){if(e.name!=="AbortError")prompt("Скопируйте ссылку",url.href)}};tools.append(share);n.append(tools);
+  if(state.reviewsAvailable)n.append(reviewCard(d));
+ }
  return n;
 }
+let favorites=new Set();try{const saved=JSON.parse(localStorage.getItem("askino-favorites")||"[]");if(Array.isArray(saved))favorites=new Set(saved.map(String))}catch(_){}
+async function loadReviews(){const {data,error}=await db.rpc("get_driver_reviews");if(error){state.reviewsAvailable=false;return}state.reviews={};for(const r of data||[])(state.reviews[String(r.driver_id)] ||= []).push(r);state.reviewsAvailable=true;if(state.loaded && !document.activeElement?.closest(".card")&&!document.querySelector(".review-toggle[aria-expanded=true]"))render()}
+function reviewCard(d){const box=el("section","review-box"),toggle=el("button","review-toggle","Отзывы ("+(state.reviews[String(d.id)]||[]).length+")"),body=el("div");toggle.type="button";toggle.setAttribute("aria-expanded","false");body.hidden=true;toggle.onclick=()=>{body.hidden=!body.hidden;toggle.setAttribute("aria-expanded",String(!body.hidden))};box.append(toggle,body);const list=state.reviews[String(d.id)]||[];if(!list.length)body.append(el("p","review-note","Пока нет опубликованных отзывов."));for(const item of list){const p=el("p","",item.body);body.append(p)}const form=el("form"),input=el("textarea");input.required=true;input.minLength=10;input.maxLength=500;input.placeholder="Расскажите о поездке (10–500 символов)";input.setAttribute("aria-label","Ваш отзыв");const submit=el("button","review-toggle","Отправить на проверку");submit.type="submit";const note=el("p","review-note","Отзыв появится после проверки администратором.");note.setAttribute("role","status");form.append(input,submit,note);form.onsubmit=async e=>{e.preventDefault();const text=input.value.trim(),token=ratingToken();if(text.length<10){note.textContent="Напишите не менее 10 символов.";return}if(!token){note.textContent="Разрешите сохранение данных в браузере и откройте сайт по HTTPS.";return}submit.disabled=true;try{const {error}=await db.rpc("submit_driver_review",{p_driver_id:String(d.id),p_voter_token:token,p_body:text});if(error)throw error;input.value="";note.textContent="Спасибо! Отзыв отправлен на проверку."}catch(_){note.textContent="Не удалось отправить отзыв. Попробуйте позже."}finally{submit.disabled=false}};body.append(form);return box}
 function render(){
+ if(!state.loaded)return;
  const askinoTime=new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Yekaterinburg",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(new Date());
  const nowMinutes=Number(askinoTime.slice(0,2))*60+Number(askinoTime.slice(3,5));
  const q=state.q.trim().toLocaleLowerCase("ru"),items=state.drivers.filter(d=>{
@@ -386,22 +445,25 @@ function render(){
  const fromMinutes=Number(from.slice(0,2))*60+Number(from.slice(3,5)),untilMinutes=Number(until.slice(0,2))*60+Number(until.slice(3,5));
  const inWorkingHours=fromMinutes<untilMinutes?(nowMinutes>=fromMinutes&&nowMinutes<untilMinutes):(nowMinutes>=fromMinutes||nowMinutes<untilMinutes);
  if(!inWorkingHours)return false;
+ if(state.driverId&&String(d.id)!==state.driverId)return false;
+ if(state.favoritesOnly&&!favorites.has(String(d.id)))return false;
+ if([...state.features].some(key=>!d[key]))return false;
  const hay=[d.name,d.phone,d.car_model,d.car_color,d.plate_number,d.description,d.service_area].join(" ").toLocaleLowerCase("ru");
  if(q&&!hay.includes(q))return false;
  const a=String(d.service_area||"").trim().toLocaleLowerCase("ru").replace(/ё/g,"е");
  const startsFromAskino=/^аскино\s*(?:[-–—>→]|в\s+сторону)\s*\S+/i.test(a);
  const localOnly=/^(?:аскино|по району|местн(?:ый|ая|ое)?|по аскино)$/i.test(a);
- const isLocal=localOnly||startsFromAskino;
+ const isLocal=localOnly||/(?:^|[,;])\s*(?:по\s+)?аскино\s*(?:[,;]|$)|по району|местн/i.test(a);
  const hasIntercityMarker=/(межгород|междугород|уфа|бирск|нефтекамск|кумертау|салават|стерлитамак|ижевск|пермь|казань|челябинск|екатеринбург|москва)/i.test(a);
  const hasRouteSeparator=/\S+\s*(?:[-–—>→])\s*\S+/i.test(a);
  if(state.type==="local"&&!isLocal)return false;
- if(state.type==="intercity"&&!(hasIntercityMarker||hasRouteSeparator)&&!isLocal)return false;
+ if(state.type==="intercity"&&!(hasIntercityMarker||hasRouteSeparator||startsFromAskino))return false;
  if(state.type==="intercity"&&localOnly&&!hasIntercityMarker)return false;
  return true;
  });
  const grid=$("#grid");grid.textContent="";
- if(!items.length){$("#count").textContent="Водители не найдены";const b=el("div","state");b.append(el("h2","","Водителей пока нет"));b.append(el("p","",q||state.type!=="all"?"Измените поисковый запрос или фильтр.":"Список водителей скоро появится. Загляните позже."));grid.append(b)}
- else{$("#count").textContent="Найдено "+items.length+" "+(items.length===1?"водитель":items.length<5?"водителя":"водителей");const f=document.createDocumentFragment();items.forEach(d=>f.append(card(d)));grid.append(f)}
+ if(!items.length){$("#count").textContent="Водители не найдены";const b=el("div","state");b.append(el("h2","","Водители не найдены"));b.append(el("p","",q||state.type!=="all"||state.driverId||state.favoritesOnly||state.features.size?"Попробуйте другой запрос или сбросьте фильтры. Если водитель сейчас не работает, его карточка появится в рабочее время.":"Сейчас нет доступных объявлений. Загляните позже."));if(q||state.type!=="all"||state.driverId||state.favoritesOnly||state.features.size){const reset=el("button","call","Сбросить фильтры");reset.type="button";reset.onclick=()=>{state.q="";state.type="all";state.driverId="";state.favoritesOnly=false;state.features.clear();document.querySelector("#q").value="";history.replaceState(null,"",location.pathname);sync();render()};b.append(reset)}grid.append(b)}
+ else{$("#count").textContent="Найдено "+items.length+" "+(items.length%10===1&&items.length%100!==11?"водитель":items.length%10>=2&&items.length%10<=4&&(items.length%100<12||items.length%100>14)?"водителя":"водителей");const f=document.createDocumentFragment();items.forEach(d=>f.append(card(d)));grid.append(f)}
  grid.setAttribute("aria-busy","false");
 }
 let publicOnlineBoost=0;
@@ -415,12 +477,14 @@ loadPublicOnlineBoost();
 setInterval(loadPublicOnlineBoost,10000);
 async function load(){
  $("#grid").setAttribute("aria-busy","true");$("#count").textContent="Загрузка…";
- const {data,error}=await db.from("drivers").select("id,name,phone,car_model,car_color,plate_number,photo_url,description,service_area,available_from,available_until,is_active,sort_order,created_at").eq("is_active",true).order("sort_order").order("created_at",{ascending:false});
- if(error){console.error(error);$("#grid").textContent="";$("#count").textContent="Ошибка загрузки";const b=el("div","state");b.append(el("h2","","Каталог временно недоступен"));b.append(el("p","","Не удалось подключиться к базе. Попробуйте обновить страницу позже."));$("#grid").append(b);$("#grid").setAttribute("aria-busy","false");return}
- state.drivers=data||[];render();
+ const fields="id,name,phone,car_model,car_color,plate_number,photo_url,description,service_area,available_from,available_until,is_active,sort_order,created_at";
+ let {data,error}=await db.from("drivers").select(fields+",availability_status,child_seat,pets,luggage").eq("is_active",true).order("sort_order").order("created_at",{ascending:false});
+ if(error&&/column|schema cache/i.test(error.message)){({data,error}=await db.from("drivers").select(fields).eq("is_active",true).order("sort_order").order("created_at",{ascending:false}))}
+ if(error){state.loaded=false;console.error(error);$("#grid").textContent="";$("#count").textContent="Ошибка загрузки";const b=el("div","state");b.append(el("h2","","Каталог временно недоступен"));b.append(el("p","","Не удалось подключиться к базе. Проверьте интернет и попробуйте снова."));const retry=el("button","call","Попробовать снова");retry.type="button";retry.addEventListener("click",load);b.append(retry);$("#grid").append(b);$("#grid").setAttribute("aria-busy","false");return}
+ state.drivers=data||[];state.loaded=true;render();loadRatings();loadReviews();
 }
 const q=$("#q"),search=$("#searchBox"),segments=document.querySelectorAll(".seg button");
-setInterval(render,30000);
+setInterval(()=>{if(!document.activeElement?.closest(".card")&&!document.querySelector(".review-toggle[aria-expanded=true]"))render()},30000);
 
 const authModal=$("#taxiAuthModal"),registerForm=$("#taxiRegisterForm"),loginForm=$("#taxiLoginForm"),authMessage=$("#taxiAuthMessage"),dashboard=$("#driverDashboard"),listingForm=$("#taxiListingForm");
 let currentTaxiUser=null,currentListingId=null;
@@ -442,6 +506,7 @@ async function showTaxiDashboard(user){
  for(const key of ["name","phone","car_model","car_color","plate_number","photo_url","service_area","description"])listingForm.elements[key].value=listing?.[key]|| (key==="name"?"":key==="phone"?profile.phone||"":"");
  listingForm.elements.available_from.value=String(listing?.available_from||"00:00").slice(0,5);
  listingForm.elements.available_until.value=String(listing?.available_until||"23:59").slice(0,5);
+ listingForm.elements.availability_status.value=listing?.availability_status||"available";for(const key of ["child_seat","pets","luggage"])listingForm.elements[key].checked=!!listing?.[key];
  $("#publishTaxiListing").textContent=listing?"Сохранить изменения":"Опубликовать объявление";
 }
 async function handleAuthSession(session){
@@ -463,25 +528,27 @@ function translateAuthError(raw){const s=String(raw||"").toLowerCase();if(s.incl
  const {data,error}=await db.functions.invoke("taxi-register",{body:{username,password,display_name:String(fd.get("display_name")).trim(),phone:String(fd.get("phone")).trim()}});
  btn.disabled=false;if(error||data?.error){let detail=data?.error||error?.message||"";if(error?.context){try{const payload=await error.context.clone().json();detail=payload?.error||payload?.message||detail}catch(_){}}authMessage.textContent=detail||translateAuthError(error?.message);return}
  const {error:loginError}=await db.auth.signInWithPassword({email:loginEmail(username),password});
- if(loginError){authMessage.textContent="Аккаунт создан. Теперь войдите по логину и паролю.";setAuthMode("login");loginForm.elements.username.value=username;return}
+ if(loginError){setAuthMode("login");authMessage.textContent="Аккаунт создан. Теперь войдите по логину и паролю.";loginForm.elements.username.value=username;return}
  closeTaxiModal();registerForm.reset();
 });
 loginForm.addEventListener("submit",async e=>{e.preventDefault();const fd=new FormData(loginForm),username=String(fd.get("username")).trim().toLowerCase();if(!/^[a-z]{3,24}$/.test(username)){authMessage.textContent="Логин должен содержать только английские буквы, минимум 3 символа.";return}authMessage.textContent="Входим…";const {error}=await db.auth.signInWithPassword({email:loginEmail(username),password:String(fd.get("password"))});if(error){authMessage.textContent=translateAuthError(error.message);return}closeTaxiModal();loginForm.reset()});
 listingForm.addEventListener("submit",async e=>{
  e.preventDefault();if(!currentTaxiUser)return;const fd=new FormData(listingForm),availableFrom=String(fd.get("available_from")),availableUntil=String(fd.get("available_until"));
  if(!availableFrom||!availableUntil||availableFrom===availableUntil){$("#taxiListingMsg").textContent="Укажите корректный интервал работы: время начала и окончания не должны совпадать.";return}
- const record={owner_user_id:currentTaxiUser.id,name:String(fd.get("name")).trim()||"Без имени",phone:String(fd.get("phone")).trim(),available_from:availableFrom,available_until:availableUntil,car_model:String(fd.get("car_model")).trim()||null,car_color:String(fd.get("car_color")).trim()||null,plate_number:String(fd.get("plate_number")).trim()||null,photo_url:String(fd.get("photo_url")).trim()||null,service_area:String(fd.get("service_area")).trim()||null,description:String(fd.get("description")).trim()||null,is_active:true,sort_order:0};
+ const record={owner_user_id:currentTaxiUser.id,name:String(fd.get("name")).trim()||"Без имени",phone:String(fd.get("phone")).trim(),available_from:availableFrom,available_until:availableUntil,car_model:String(fd.get("car_model")).trim()||null,car_color:String(fd.get("car_color")).trim()||null,plate_number:String(fd.get("plate_number")).trim()||null,photo_url:String(fd.get("photo_url")).trim()||null,service_area:String(fd.get("service_area")).trim()||null,description:String(fd.get("description")).trim()||null,availability_status:String(fd.get("availability_status")),child_seat:fd.has("child_seat"),pets:fd.has("pets"),luggage:fd.has("luggage"),is_active:true,sort_order:0};
  const btn=$("#publishTaxiListing");btn.disabled=true;$("#taxiListingMsg").textContent="Публикуем…";
  const result=currentListingId?await db.from("drivers").update(record).eq("id",currentListingId).select("id").single():await db.from("drivers").insert(record).select("id").single();
  btn.disabled=false;if(result.error){$("#taxiListingMsg").textContent="Не удалось опубликовать: "+result.error.message;return}
- currentListingId=result.data.id;btn.textContent="Сохранить изменения";$("#taxiListingMsg").textContent="Опубликовано! Объявление уже видно в каталоге.";await load();
+ currentListingId=result.data.id;btn.textContent="Сохранить изменения";$("#taxiListingMsg").textContent="Сохранено! Объявление появится в каталоге в указанное рабочее время.";await load();
 });
 $("#profileTrigger").addEventListener("click",()=>{const open=$("#profileMenu").hidden;$("#profileMenu").hidden=!open;$("#profileTrigger").setAttribute("aria-expanded",String(open))});$("#profileLogout").addEventListener("click",async()=>{await db.auth.signOut()});$("#taxiLogout").addEventListener("click",async()=>{await db.auth.signOut()});document.addEventListener("click",e=>{if(!e.target.closest(".top-actions")){$("#profileMenu").hidden=true;$("#profileTrigger").setAttribute("aria-expanded","false")}});
 db.auth.onAuthStateChange((_event,session)=>{setTimeout(()=>handleAuthSession(session),0)});
 db.auth.getSession().then(({data})=>{if(data.session)handleAuthSession(data.session)});
 
 const supportChat=$("#supportChat"),supportForm=$("#supportMessageForm"),supportStatus=$("#supportChatStatus"),supportConversation=$("#supportConversation"),supportStorageKey="askino-support-thread-v1";let supportThread=null,supportPollTimer=null;try{supportThread=JSON.parse(localStorage.getItem(supportStorageKey)||"null")}catch(e){supportThread=null}function supportBubble(role,message,time){const item=document.createElement("div");item.style.cssText="padding:9px 11px;border-radius:12px;background:var(--surface-2);border:1px solid var(--border);white-space:pre-wrap;overflow-wrap:anywhere";const who=document.createElement("strong");who.textContent=role==="admin"?"Поддержка":"Вы";who.style.display="block";who.style.fontSize="12px";who.style.marginBottom="3px";const body=document.createElement("div");body.textContent=message;const stamp=document.createElement("small");stamp.textContent=new Date(time).toLocaleString("ru-RU");stamp.style.cssText="display:block;color:var(--muted);font-size:10px;margin-top:5px";item.append(who,body,stamp);if(role==="admin")item.style.borderColor="rgba(198,244,50,.35)";supportConversation.append(item)}async function loadSupportConversation(){if(!supportThread?.id||!supportThread?.token)return;const {data,error}=await db.rpc("get_support_conversation",{p_id:supportThread.id,p_token:supportThread.token});if(error){supportStatus.textContent="Не удалось загрузить переписку.";return}supportConversation.textContent="";(data||[]).forEach(m=>supportBubble(m.sender_role,m.message,m.created_at));supportConversation.scrollTop=supportConversation.scrollHeight}function setSupportThreadMode(){const hasThread=!!supportThread?.id;$("#supportIdentityFields").hidden=hasThread;$("#supportMessageLabel").firstChild.textContent=hasThread?"Сообщение":"Ваш вопрос";supportForm.elements.message.placeholder=hasThread?"Напишите ответ…":"Опишите, чем мы можем помочь";$("#sendSupportMessage").textContent=hasThread?"Отправить сообщение":"Отправить вопрос";$("#supportChatIntro").textContent=hasThread?"Переписка сохранена в этом браузере. Ответ администратора появится здесь.":"Напишите вопрос — администратор ответит здесь."}$("#openSupportChat").addEventListener("click",()=>{supportChat.hidden=!supportChat.hidden;if(!supportChat.hidden){setSupportThreadMode();if(supportThread)loadSupportConversation();supportForm.elements.message.focus();if(!supportPollTimer)supportPollTimer=setInterval(()=>{if(!supportChat.hidden&&supportThread)loadSupportConversation()},5000)}else if(supportPollTimer){clearInterval(supportPollTimer);supportPollTimer=null}});$("#closeSupportChat").addEventListener("click",()=>{supportChat.hidden=true;if(supportPollTimer){clearInterval(supportPollTimer);supportPollTimer=null}});supportForm.addEventListener("submit",async e=>{e.preventDefault();const fd=new FormData(supportForm),message=String(fd.get("message")||"").trim();if(message.length<3){supportStatus.textContent="Напишите сообщение подробнее (минимум 3 символа).";return}const btn=$("#sendSupportMessage");btn.disabled=true;supportStatus.textContent="Отправляем…";let error=null;if(!supportThread){const id=crypto.randomUUID(),token=crypto.randomUUID();const result=await db.from("support_messages").insert({id,public_token:token,sender_name:String(fd.get("sender_name")||"").trim()||"Посетитель",contact:String(fd.get("contact")||"").trim(),message});error=result.error;if(!error){supportThread={id,token};try{localStorage.setItem(supportStorageKey,JSON.stringify(supportThread))}catch(e){}}}else{const result=await db.rpc("send_support_reply",{p_id:supportThread.id,p_token:supportThread.token,p_message:message});error=result.error;if(!error&&result.data!==true)error=new Error("Обращение не найдено. Создайте новое обращение.")}btn.disabled=false;if(error){supportStatus.textContent="Не удалось отправить сообщение. Попробуйте ещё раз.";return}supportForm.elements.message.value="";setSupportThreadMode();await loadSupportConversation();supportStatus.textContent="Сообщение отправлено."});if(supportThread){setSupportThreadMode()}
-function sync(){segments.forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.type===state.type)));search.classList.toggle("has-value",!!q.value)}
+$("#previewListing").addEventListener("click",()=>{const fd=new FormData(listingForm),d={id:"preview",name:String(fd.get("name")||"").trim()||"Без имени",phone:String(fd.get("phone")||""),car_model:String(fd.get("car_model")||""),car_color:String(fd.get("car_color")||""),plate_number:String(fd.get("plate_number")||""),photo_url:String(fd.get("photo_url")||""),service_area:String(fd.get("service_area")||""),description:String(fd.get("description")||""),available_from:String(fd.get("available_from")||""),available_until:String(fd.get("available_until")||""),availability_status:String(fd.get("availability_status")),child_seat:fd.has("child_seat"),pets:fd.has("pets"),luggage:fd.has("luggage")};const box=$("#listingPreview");box.textContent="";box.append(card(d,true));box.hidden=false;box.scrollIntoView({behavior:"smooth",block:"nearest"})});
+$("#favoriteFilter").onclick=()=>{state.favoritesOnly=!state.favoritesOnly;sync();render()};document.querySelectorAll("[data-feature]").forEach(b=>b.onclick=()=>{state.features.has(b.dataset.feature)?state.features.delete(b.dataset.feature):state.features.add(b.dataset.feature);sync();render()});
+function sync(){document.querySelector("#favoriteFilter").setAttribute("aria-pressed",String(state.favoritesOnly));document.querySelectorAll("[data-feature]").forEach(b=>b.setAttribute("aria-pressed",String(state.features.has(b.dataset.feature))));segments.forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.type===state.type)));search.classList.toggle("has-value",!!q.value)}
 q.addEventListener("input",()=>{state.q=q.value.slice(0,64);sync();render()});
 $("#clearQ").addEventListener("click",()=>{q.value="";state.q="";sync();render();q.focus()});
 segments.forEach(b=>b.addEventListener("click",()=>{state.type=b.dataset.type;sync();render()}));
