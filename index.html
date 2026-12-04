@@ -286,7 +286,7 @@
       <label class="f full">Статус<select name="availability_status"><option value="available">Принимаю заказы</option><option value="busy">Временно занят</option></select></label>
       <div class="listing-options"><label><input type="checkbox" name="child_seat"> Детское кресло</label><label><input type="checkbox" name="pets"> Можно с животными</label><label><input type="checkbox" name="luggage"> Место для багажа</label></div>
       <div class="f full"><button class="btn" type="button" id="previewListing">Предпросмотр карточки</button></div><div class="preview-box" id="listingPreview" hidden></div>
-      <div class="f full"><button class="call" id="publishTaxiListing" type="submit">Опубликовать объявление</button><p class="muted" id="taxiListingMsg" role="status"></p></div>
+      <div class="f full"><button class="call" id="publishTaxiListing" type="submit">Опубликовать объявление</button><button class="call secondary" id="deleteTaxiListing" type="button" hidden>Удалить объявление и скрыть</button><p class="muted" id="taxiListingMsg" role="status"></p></div>
     </form>
   </section>
   <div class="taxi-modal" id="taxiAuthModal" hidden>
@@ -509,7 +509,7 @@ async function showTaxiDashboard(user){
  listingForm.elements.available_from.value=String(listing?.available_from||"00:00").slice(0,5);
  listingForm.elements.available_until.value=String(listing?.available_until||"23:59").slice(0,5);
  listingForm.elements.availability_status.value=listing?.availability_status||"available";for(const key of ["child_seat","pets","luggage"])listingForm.elements[key].checked=!!listing?.[key];
- $("#publishTaxiListing").textContent=listing?"Сохранить изменения":"Опубликовать объявление";
+ $("#publishTaxiListing").textContent=listing?"Сохранить изменения":"Опубликовать объявление";$("#deleteTaxiListing").hidden=!listing;
 }
 async function handleAuthSession(session){
  if(!session){
@@ -541,8 +541,9 @@ listingForm.addEventListener("submit",async e=>{
  const btn=$("#publishTaxiListing");btn.disabled=true;$("#taxiListingMsg").textContent="Публикуем…";
  const result=currentListingId?await db.from("drivers").update(record).eq("id",currentListingId).select("id").single():await db.from("drivers").insert(record).select("id").single();
  btn.disabled=false;if(result.error){$("#taxiListingMsg").textContent="Не удалось опубликовать: "+result.error.message;return}
- currentListingId=result.data.id;btn.textContent="Сохранить изменения";$("#taxiListingMsg").textContent="Сохранено! Объявление появится в каталоге в указанное рабочее время.";await load();
+ currentListingId=result.data.id;btn.textContent="Сохранить изменения";$("#deleteTaxiListing").hidden=false;$("#taxiListingMsg").textContent="Сохранено! Объявление появится в каталоге в указанное рабочее время.";await load();
 });
+$("#deleteTaxiListing").addEventListener("click",async()=>{if(!currentTaxiUser||!currentListingId)return;if(!window.confirm("Удалить объявление из каталога? Оно исчезнет для пассажиров. Аккаунт таксиста останется, и вы сможете создать новое объявление позже."))return;const btn=$("#deleteTaxiListing");btn.disabled=true;$("#taxiListingMsg").textContent="Удаляем объявление…";const {data,error}=await db.from("drivers").delete().eq("id",currentListingId).eq("owner_user_id",currentTaxiUser.id).select("id").maybeSingle();btn.disabled=false;if(error||!data){$("#taxiListingMsg").textContent="Не удалось удалить объявление. Попробуйте ещё раз.";return}currentListingId=null;listingForm.reset();$("#listingPreview").hidden=true;$("#taxiListingMsg").textContent="Объявление удалено и больше не показывается пассажирам.";await load();await showTaxiDashboard(currentTaxiUser);dashboard.hidden=false;dashboard.scrollIntoView({behavior:"smooth",block:"start"});$("#taxiListingMsg").textContent="Объявление удалено и скрыто. Аккаунт сохранён — при желании можно создать новое.";});
 $("#profileTrigger").addEventListener("click",()=>{const open=$("#profileMenu").hidden;$("#profileMenu").hidden=!open;$("#profileTrigger").setAttribute("aria-expanded",String(open))});$("#profileLogout").addEventListener("click",async()=>{await db.auth.signOut()});$("#taxiLogout").addEventListener("click",async()=>{await db.auth.signOut()});document.addEventListener("click",e=>{if(!e.target.closest(".top-actions")){$("#profileMenu").hidden=true;$("#profileTrigger").setAttribute("aria-expanded","false")}});
 db.auth.onAuthStateChange((_event,session)=>{setTimeout(()=>handleAuthSession(session),0)});
 db.auth.getSession().then(({data})=>{if(data.session)handleAuthSession(data.session)});
